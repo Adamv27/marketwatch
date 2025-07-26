@@ -1,3 +1,4 @@
+from ast import parse
 import requests
 import xmltodict
 from bs4 import BeautifulSoup
@@ -60,6 +61,7 @@ def parse_sec_header(text_data: str) -> dict:
     for index, line in enumerate(lines):
         if 'OWNER DATA:' in line:
             owner_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
+            owner_data['cik'] = lines[index + 2].split(':')[1].strip()
             owner_data['organization_name'] = lines[index + 3].split(':')[1].strip()
         elif 'COMPANY DATA:' in line:
             company_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
@@ -73,11 +75,39 @@ def parse_sec_header(text_data: str) -> dict:
     }
 
 
+def parse_reporting_owner_relationship(text_data: str) -> str:
+    relationship_data = text_data['reportingOwnerRelationship']
+    relationships = ['isDirector', 'isOfficer', 'isTenPercentOwner', 'isOther']
+
+    owner_relationship = None
+    for relationship in relationships:
+        if relationship_data[relationship] == '1':
+            owner_relationship = relationship
+
+    match owner_relationship:
+        case 'isDirector' | 'isTenPercentOwner' | 'isOther':
+            return owner_relationship.split('is')[1].lower()
+        case 'isOfficer':
+            return relationship_data['officerTitle'].lower()
+
+
+def parse_non_derivative_table(text_data: str) -> dict:
+    print(text_data)
+
+
 def parse_primary_document(text_data: str) -> dict:
+    primary_document = {}
+
     xml = text_data.split('<XML>')[1].split('</XML>')[0]
     xml = xml.lstrip()
     xml_dict = xmltodict.parse(xml)
-    #print(xml_dict)
+
+    xml_dict = xml_dict['ownershipDocument']
+
+    primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner']) 
+    non_derivative_values = parse_non_derivative_table(xml_dict['nonDerivativeTable'])
+
+    
 
 
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
@@ -87,7 +117,6 @@ def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     header_input_dict = parse_sec_header(text_data[0])
     primary_document_input_dict = parse_primary_document(text_data[1])
 
-    print(header_input_dict)
 
     return
 

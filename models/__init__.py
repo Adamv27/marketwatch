@@ -9,6 +9,7 @@ class RecentFilingEntry(BaseModel):
 
 class OwnerData(BaseModel):
     company_conformed_name: str
+    cik: str
     organization_name: str
 
 
@@ -19,6 +20,12 @@ class CompanyData(BaseModel):
     cik: str
 
 
+class PrimaryDocument(BaseModel):
+    owner_relationship: str 
+
+
 class FilingData(BaseModel):
     owner: OwnerData
     company: CompanyData
+    primary_document: PrimaryDocument
+
