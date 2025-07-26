@@ -1,3 +1,4 @@
+from ast import parse
 import requests
 import xmltodict
 from bs4 import BeautifulSoup
@@ -91,19 +92,38 @@ def parse_reporting_owner_relationship(text_data: str) -> str:
             return relationship_data['officerTitle'].lower()
 
 
-def parse_non_derivative_transaction(text_data: str) -> dict:
+def parse_non_derivative_transaction(xml_dict: str) -> dict:
     transaction = {}
 
-    transaction['security_title'] = text_data['securityTitle']['value']
-    transaction['transaction_date'] = text_data['transactionDate']['value']
-    transaction['transaction_code'] = text_data['transactionCoding']['transactionCode']
-    transaction['is_equity_swap'] = text_data['transactionCoding']['equitySwapInvolved']
-    transaction['transaction_shares'] = text_data['transactionAmounts']['transactionShares']['value']
-    transaction['transaction_price_per_share'] = text_data['transactionAmounts']['transactionPricePerShare']['value']
-    transaction['shares_owned_following_transaction'] = text_data['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
-    transaction['ownership_nature'] = text_data['ownershipNature']['directOrIndirectOwnership']['value']
+    transaction['security_title'] = xml_dict['securityTitle']['value']
+    transaction['transaction_date'] = xml_dict['transactionDate']['value']
+    transaction['transaction_code'] = xml_dict['transactionCoding']['transactionCode']
+    transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
+    transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
+    transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
+    transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
 
     return transaction
+
+
+def parse_derivative_transaction(xml_dict: str) -> dict:
+    transaction = {}
+
+    return transaction
+
+
+def parse_transaction_table(xml_dict: str, transaction_type: str) -> dict:
+    transactions = []
+
+    transaction_xml = wrap_as_list_or_return_list(xml_dict[transaction_type])
+    for transaction in transaction_xml:
+        if transaction_type == 'nonDerivativeTransaction':
+            transactions.append(parse_non_derivative_transaction(transaction))
+        elif transaction_type == 'derivativeTransaction':
+            transactions.append(parse_derivative_transaction(transaction))
+    
+    return transactions
 
 
 def parse_primary_document(text_data: str) -> dict:
@@ -118,13 +138,8 @@ def parse_primary_document(text_data: str) -> dict:
     primary_document['trading_symbol'] = xml_dict['issuer']['issuerTradingSymbol']
     primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner'])
 
-    primary_document['non_derivative_transactions'] = []
-    non_derivative_transactions = xml_dict['nonDerivativeTable']['nonDerivativeTransaction']
-    non_derivative_transactions = wrap_as_list_or_return_list(non_derivative_transactions)
-
-    for transaction in non_derivative_transactions:
-        transaction = parse_non_derivative_transaction(transaction)
-        primary_document['non_derivative_transactions'].append(transaction)
+    if 'nonDerivativeTable' in xml_dict:
+        primary_document['non_derivative_transactions'] = parse_transaction_table(xml_dict['nonDerivativeTable'], 'nonDerivativeTransaction')
 
     primary_document['derivative_transactions'] = []
 
