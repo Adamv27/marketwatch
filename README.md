@@ -16,7 +16,7 @@ Board Directors - Mixed
     - Often Institutions of activist funds
     - Trades can often be meaningless 
 
-General Counsel/CLO - Interseting
+General Counsel/CLO - Interesting
     - Often aware of pending litigation or
       M&A purchases
 
