@@ -101,6 +101,7 @@ def parse_non_derivative_transaction(xml_dict: str) -> dict:
     transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
     transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
     transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
     transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
     transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
 
@@ -109,6 +110,20 @@ def parse_non_derivative_transaction(xml_dict: str) -> dict:
 
 def parse_derivative_transaction(xml_dict: str) -> dict:
     transaction = {}
+
+    transaction['security_title'] = xml_dict['securityTitle']['value']
+    transaction['conversion_or_exercise_price'] = xml_dict['conversionOrExercisePrice']['value']
+    transaction['transaction_date'] = xml_dict['transactionDate']['value']
+    transaction['transaction_code'] = xml_dict['transactionCoding']['transactionCode']
+    transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
+    transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
+    transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
+    transaction['exiration_date'] = xml_dict['transactionAmounts']['expirationDate']['value']
+    transaction['underlying_security_title'] = xml_dict['underlyingSecurity']['underlyingSecurityTitle']['value']
+    transaction['underlying_security_shares'] = xml_dict['underlyingSecurity']['underlyingSecurityShares']['value']
+    transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
+    transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
 
     return transaction
 

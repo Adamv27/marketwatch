@@ -27,12 +27,25 @@ class NonDerivativeTransaction(BaseModel):
     is_equity_swap: bool
     transaction_shares: int
     transaction_price_per_share: float
+    transaction_aquired_disposed_code: str
     shares_owned_following_transaction: int
     ownership_nature: str # Direct or indirect
 
 
 class DerivativeTransaction(BaseModel):
-    pass
+    security_title: str
+    conversion_or_exercise_price: float # Strike price of the option
+    transaction_date: str
+    transaction_code: str
+    is_equity_swap: bool
+    transaction_price_per_share: float # What insider paid today to get the derivative
+    transaction_shares: int # How many derivative securities were granted/acquired/disposed
+    transaction_aquired_disposed_code: str
+    exiration_date: str
+    underlying_security_title: str
+    underlying_security_shares: int # How many common shares this option could convert into
+    shares_owned_following_transaction: int
+    ownership_nature: str # Direct or indirect
 
 
 class PrimaryDocument(BaseModel):
