@@ -3,7 +3,7 @@ import requests
 import xmltodict
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
-from lib import wrap_as_list_or_return_list
+from utils import wrap_as_list_or_return_list
 
 
 # SEC requires a user agent with company-specific information
