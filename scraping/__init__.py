@@ -1,8 +1,8 @@
-from ast import parse
 import requests
 import xmltodict
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
+from lib import wrap_as_list_or_return_list
 
 
 # SEC requires a user agent with company-specific information
@@ -91,8 +91,19 @@ def parse_reporting_owner_relationship(text_data: str) -> str:
             return relationship_data['officerTitle'].lower()
 
 
-def parse_non_derivative_table(text_data: str) -> dict:
-    print(text_data)
+def parse_non_derivative_transaction(text_data: str) -> dict:
+    transaction = {}
+
+    transaction['security_title'] = text_data['securityTitle']['value']
+    transaction['transaction_date'] = text_data['transactionDate']['value']
+    transaction['transaction_code'] = text_data['transactionCoding']['transactionCode']
+    transaction['is_equity_swap'] = text_data['transactionCoding']['equitySwapInvolved']
+    transaction['transaction_shares'] = text_data['transactionAmounts']['transactionShares']['value']
+    transaction['transaction_price_per_share'] = text_data['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['shares_owned_following_transaction'] = text_data['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
+    transaction['ownership_nature'] = text_data['ownershipNature']['directOrIndirectOwnership']['value']
+
+    return transaction
 
 
 def parse_primary_document(text_data: str) -> dict:
@@ -104,19 +115,27 @@ def parse_primary_document(text_data: str) -> dict:
 
     xml_dict = xml_dict['ownershipDocument']
 
-    primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner']) 
-    non_derivative_values = parse_non_derivative_table(xml_dict['nonDerivativeTable'])
+    primary_document['trading_symbol'] = xml_dict['issuer']['issuerTradingSymbol']
+    primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner'])
 
-    
+    primary_document['non_derivative_transactions'] = []
+    non_derivative_transactions = xml_dict['nonDerivativeTable']['nonDerivativeTransaction']
+    non_derivative_transactions = wrap_as_list_or_return_list(non_derivative_transactions)
+
+    for transaction in non_derivative_transactions:
+        transaction = parse_non_derivative_transaction(transaction)
+        primary_document['non_derivative_transactions'].append(transaction)
+
+    primary_document['derivative_transactions'] = []
+
+    return primary_document
 
 
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     response = requests.get(filing_entry.data_url, headers=SEC_HEADERS)
-
+    
     text_data = response.text.split('</SEC-HEADER>')
-    header_input_dict = parse_sec_header(text_data[0])
-    primary_document_input_dict = parse_primary_document(text_data[1])
+    input_dict = parse_sec_header(text_data[0])
+    input_dict['primary_document'] = parse_primary_document(text_data[1])
 
-
-    return
-
+    return FilingData(**input_dict)
