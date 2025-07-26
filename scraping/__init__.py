@@ -1,4 +1,5 @@
 import requests
+import xmltodict
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
 
@@ -53,16 +54,18 @@ def get_recent_filings() -> list[RecentFilingEntry]:
 
 def parse_sec_header(text_data: str) -> dict:
     owner_data = {}
-
-    lines = text_data.split('\n')
-    owner_data['company_conformed_name'] = lines[13].split(':')[1].strip()
-    owner_data['organization_name'] = lines[15].split(':')[1].strip()
-
     company_data = {}
+    lines = text_data.split('\n')
 
-    company_data['company_conformed_name'] = lines[33].split(':')[1].strip()
-    company_data['standard_industrial_classification'] = lines[35].split(':')[1].strip()
-    company_data['organization_name'] = lines[36].split(':')[1].strip()
+    for index, line in enumerate(lines):
+        if 'OWNER DATA:' in line:
+            owner_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
+            owner_data['organization_name'] = lines[index + 3].split(':')[1].strip()
+        elif 'COMPANY DATA:' in line:
+            company_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
+            company_data['cik'] = lines[index + 2].split(':')[1].strip()
+            company_data['standard_industrial_classification'] = lines[index + 3].split(':')[1].strip()
+            company_data['organization_name'] = lines[index + 4].split(':')[1].strip()
 
     return {
         'owner': owner_data,
@@ -71,7 +74,10 @@ def parse_sec_header(text_data: str) -> dict:
 
 
 def parse_primary_document(text_data: str) -> dict:
-    print(text_data)
+    xml = text_data.split('<XML>')[1].split('</XML>')[0]
+    xml = xml.lstrip()
+    xml_dict = xmltodict.parse(xml)
+    #print(xml_dict)
 
 
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
@@ -81,7 +87,7 @@ def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     header_input_dict = parse_sec_header(text_data[0])
     primary_document_input_dict = parse_primary_document(text_data[1])
 
-    print(primary_document_input_dict)
+    print(header_input_dict)
 
     return
 
