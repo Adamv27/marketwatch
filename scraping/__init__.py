@@ -1,0 +1,87 @@
+import requests
+from bs4 import BeautifulSoup
+from models import RecentFilingEntry, FilingData
+
+
+# SEC requires a user agent with company-specific information
+SEC_HEADERS = {
+    'User-Agent': 'MarketWatch/1.0 (jakel77@yahoo.com)',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.5',
+    'Accept-Encoding': 'gzip, deflate',
+    'Connection': 'keep-alive',
+}
+
+
+def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFilingEntry]:
+    recent_filings = []
+    rows = filing_table.find_all('tr')
+    for index in range(2, len(rows), 2):
+        row = rows[index]
+        cells = row.find_all('td')
+
+        form_type = cells[0].text.strip()
+        data_endpoints = cells[1].find_all('a')
+        text_data_endpoint = data_endpoints[1]['href']
+        text_data_url = f'https://www.sec.gov{text_data_endpoint}'
+        accepted_date = cells[3].text.strip()
+
+        input_dict = {
+            'form_type': form_type,
+            'data_url': text_data_url,
+            'accepted_date': accepted_date,
+        }
+
+        recent_filings.append(RecentFilingEntry(**input_dict))
+
+    return recent_filings
+
+
+def get_recent_filings() -> list[RecentFilingEntry]:
+    url = 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent'
+     
+    response = requests.get(url, headers=SEC_HEADERS)
+    soup = BeautifulSoup(response.text, 'html.parser')
+
+    tables = soup.find_all('table')
+
+    filing_table = tables[-2]
+    recent_filings = parse_filings_into_entries(filing_table)
+    
+    return recent_filings
+
+
+def parse_sec_header(text_data: str) -> dict:
+    owner_data = {}
+
+    lines = text_data.split('\n')
+    owner_data['company_conformed_name'] = lines[13].split(':')[1].strip()
+    owner_data['organization_name'] = lines[15].split(':')[1].strip()
+
+    company_data = {}
+
+    company_data['company_conformed_name'] = lines[33].split(':')[1].strip()
+    company_data['standard_industrial_classification'] = lines[35].split(':')[1].strip()
+    company_data['organization_name'] = lines[36].split(':')[1].strip()
+
+    return {
+        'owner': owner_data,
+        'company': company_data,
+    }
+
+
+def parse_primary_document(text_data: str) -> dict:
+    print(text_data)
+
+
+def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
+    response = requests.get(filing_entry.data_url, headers=SEC_HEADERS)
+
+    text_data = response.text.split('</SEC-HEADER>')
+    header_input_dict = parse_sec_header(text_data[0])
+    primary_document_input_dict = parse_primary_document(text_data[1])
+
+    print(primary_document_input_dict)
+
+    return
+
