@@ -1,7 +1,9 @@
+from ast import parse
 import requests
 import xmltodict
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
+from lib import wrap_as_list_or_return_list
 
 
 # SEC requires a user agent with company-specific information
@@ -60,6 +62,7 @@ def parse_sec_header(text_data: str) -> dict:
     for index, line in enumerate(lines):
         if 'OWNER DATA:' in line:
             owner_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
+            owner_data['cik'] = lines[index + 2].split(':')[1].strip()
             owner_data['organization_name'] = lines[index + 3].split(':')[1].strip()
         elif 'COMPANY DATA:' in line:
             company_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
@@ -73,21 +76,96 @@ def parse_sec_header(text_data: str) -> dict:
     }
 
 
+def parse_reporting_owner_relationship(text_data: str) -> str:
+    relationship_data = text_data['reportingOwnerRelationship']
+    relationships = ['isDirector', 'isOfficer', 'isTenPercentOwner', 'isOther']
+
+    owner_relationship = None
+    for relationship in relationships:
+        if relationship_data[relationship] == '1':
+            owner_relationship = relationship
+
+    match owner_relationship:
+        case 'isDirector' | 'isTenPercentOwner' | 'isOther':
+            return owner_relationship.split('is')[1].lower()
+        case 'isOfficer':
+            return relationship_data['officerTitle'].lower()
+
+
+def parse_non_derivative_transaction(xml_dict: str) -> dict:
+    transaction = {}
+
+    transaction['security_title'] = xml_dict['securityTitle']['value']
+    transaction['transaction_date'] = xml_dict['transactionDate']['value']
+    transaction['transaction_code'] = xml_dict['transactionCoding']['transactionCode']
+    transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
+    transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
+    transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
+    transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
+    transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
+
+    return transaction
+
+
+def parse_derivative_transaction(xml_dict: str) -> dict:
+    transaction = {}
+
+    transaction['security_title'] = xml_dict['securityTitle']['value']
+    transaction['conversion_or_exercise_price'] = xml_dict['conversionOrExercisePrice']['value']
+    transaction['transaction_date'] = xml_dict['transactionDate']['value']
+    transaction['transaction_code'] = xml_dict['transactionCoding']['transactionCode']
+    transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
+    transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
+    transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
+    transaction['exiration_date'] = xml_dict['transactionAmounts']['expirationDate']['value']
+    transaction['underlying_security_title'] = xml_dict['underlyingSecurity']['underlyingSecurityTitle']['value']
+    transaction['underlying_security_shares'] = xml_dict['underlyingSecurity']['underlyingSecurityShares']['value']
+    transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
+    transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
+
+    return transaction
+
+
+def parse_transaction_table(xml_dict: str, transaction_type: str) -> dict:
+    transactions = []
+
+    transaction_xml = wrap_as_list_or_return_list(xml_dict[transaction_type])
+    for transaction in transaction_xml:
+        if transaction_type == 'nonDerivativeTransaction':
+            transactions.append(parse_non_derivative_transaction(transaction))
+        elif transaction_type == 'derivativeTransaction':
+            transactions.append(parse_derivative_transaction(transaction))
+    
+    return transactions
+
+
 def parse_primary_document(text_data: str) -> dict:
+    primary_document = {}
+
     xml = text_data.split('<XML>')[1].split('</XML>')[0]
     xml = xml.lstrip()
     xml_dict = xmltodict.parse(xml)
-    #print(xml_dict)
+
+    xml_dict = xml_dict['ownershipDocument']
+
+    primary_document['trading_symbol'] = xml_dict['issuer']['issuerTradingSymbol']
+    primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner'])
+
+    if 'nonDerivativeTable' in xml_dict:
+        primary_document['non_derivative_transactions'] = parse_transaction_table(xml_dict['nonDerivativeTable'], 'nonDerivativeTransaction')
+
+    primary_document['derivative_transactions'] = []
+
+    return primary_document
 
 
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     response = requests.get(filing_entry.data_url, headers=SEC_HEADERS)
-
+    
     text_data = response.text.split('</SEC-HEADER>')
-    header_input_dict = parse_sec_header(text_data[0])
-    primary_document_input_dict = parse_primary_document(text_data[1])
+    input_dict = parse_sec_header(text_data[0])
+    input_dict['primary_document'] = parse_primary_document(text_data[1])
 
-    print(header_input_dict)
-
-    return
-
+    return FilingData(**input_dict)
