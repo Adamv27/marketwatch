@@ -8,6 +8,7 @@ from models import FilingData
 from scoring import calculate_dip_score
 from scraping import get_recent_filings, get_filing_data
 from filtering import should_store_filing
+from datetime import datetime
 from utils.errors import handle_exceptions
 from utils.logging_config import setup_logging
 
