@@ -1,12 +1,13 @@
 import os
 import time
 from datetime import datetime
-
+from scoring import calculate_dip_score
 from models import FilingData
 from scoring import calculate_dip_score
 from scraping import get_recent_filings, get_filing_data
 from api import get_real_time_data, get_company_news, get_earnings_calendar
 from filtering import should_store_filing
+from datetime import datetime
 from utils.errors import handle_exceptions
 
 
