@@ -30,7 +30,6 @@ def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
 
 def should_store_filing(filing_data: FilingData) -> bool:
     filters = [
-        filter_form_type,
         filter_transaction_codes,
         contains_non_derivative_transaction,
         filter_significant_transactions,
