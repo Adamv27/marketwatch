@@ -54,6 +54,7 @@ class PrimaryDocument(BaseModel):
     non_derivative_transactions: list[NonDerivativeTransaction]
     derivative_transactions: list[DerivativeTransaction]
     footnotes: list[str]
+    has_direct_equivalent_control: bool
 
 
 class FilingData(BaseModel):
