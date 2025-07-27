@@ -1,11 +1,5 @@
 from models import FilingData
 
-allowed_form_types = {'4'}
-
-def filter_form_type(filing_data: FilingData) -> bool:
-    allowed_form_types = {'4'}
-    return filing_data.form_type in allowed_form_types
-
 
 def filter_transaction_codes(filing_data: FilingData) -> bool:
     allowed_transaction_codes = {'P', 'S'}
