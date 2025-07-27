@@ -1,10 +1,11 @@
-from ast import parse
-from textwrap import wrap
 import requests
 import xmltodict
+import re
+
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
 from utils import wrap_as_list_or_return_list
+from utils.errors import handle_exceptions
 
 
 # SEC requires a user agent with company-specific information
@@ -46,7 +47,7 @@ def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFiling
 
 
 def get_recent_filings() -> list[RecentFilingEntry]:
-    url = 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent'
+    url = 'https://www.sec.gov/cgi-bin/browse-edgar?company=&CIK=&type=4&owner=include&count=100&action=getcurrent'
      
     response = requests.get(url, headers=SEC_HEADERS)
     soup = BeautifulSoup(response.text, 'html.parser')
@@ -81,13 +82,17 @@ def parse_sec_header(text_data: str) -> dict:
     }
 
 
-def parse_reporting_owner_relationship(text_data: str) -> str:
-    relationship_data = text_data['reportingOwnerRelationship']
+def parse_reporting_owner_relationship(xml_dict: dict | list) -> str:
+    # Handle potential multiple reporting owners0
+    if type(xml_dict) == list:
+        xml_dict = xml_dict[0]
+
+    relationship_data = xml_dict['reportingOwnerRelationship']
     relationships = ['isDirector', 'isOfficer', 'isTenPercentOwner', 'isOther']
 
     owner_relationship = None
     for relationship in relationships:
-        if relationship_data[relationship] == '1':
+        if relationship in relationship_data and relationship_data[relationship] in ['1', 'true', 'True']:
             owner_relationship = relationship
 
     match owner_relationship:
@@ -97,7 +102,7 @@ def parse_reporting_owner_relationship(text_data: str) -> str:
             return relationship_data['officerTitle'].lower()
 
 
-def parse_non_derivative_transaction(xml_dict: str) -> dict:
+def parse_non_derivative_transaction(xml_dict: dict) -> dict:
     transaction = {}
 
     transaction['security_title'] = xml_dict['securityTitle']['value']
@@ -105,7 +110,12 @@ def parse_non_derivative_transaction(xml_dict: str) -> dict:
     transaction['transaction_code'] = xml_dict['transactionCoding']['transactionCode']
     transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
     transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
-    transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+
+    transaction['transaction_price_per_share'] = 0 
+    transaction_price_per_share = xml_dict['transactionAmounts']['transactionPricePerShare']
+    if 'value' in transaction_price_per_share:
+        transaction['transaction_price_per_share'] = transaction_price_per_share['value']
+
     transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
     transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
     transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
@@ -113,7 +123,7 @@ def parse_non_derivative_transaction(xml_dict: str) -> dict:
     return transaction
 
 
-def parse_derivative_transaction(xml_dict: str) -> dict:
+def parse_derivative_transaction(xml_dict: dict) -> dict:
     transaction = {}
 
     transaction['security_title'] = xml_dict['securityTitle']['value']
@@ -133,7 +143,7 @@ def parse_derivative_transaction(xml_dict: str) -> dict:
     return transaction
 
 
-def parse_transaction_table(xml_dict: str, transaction_type: str) -> dict:
+def parse_transaction_table(xml_dict: dict, transaction_type: str) -> dict:
     transactions = []
 
     transaction_xml = wrap_as_list_or_return_list(xml_dict[transaction_type])
@@ -149,6 +159,22 @@ def parse_transaction_table(xml_dict: str, transaction_type: str) -> dict:
     return transactions
 
 
+def has_direct_equivalent_control(footnotes: list[str]) -> bool:
+    control_phrases = [
+        r"sole power to vote",
+        r"sole power to dispose",
+        r"sole voting and dispositive power",
+        r"has the sole power to vote and dispose",
+        r"beneficially owned by .* and indirectly by",
+    ]
+
+    for footnote in footnotes:
+        for phrase in control_phrases:
+            if re.search(phrase, footnote):
+                return True
+    return False
+
+
 def parse_primary_document(text_data: str) -> dict:
     primary_document = {}
 
@@ -161,18 +187,26 @@ def parse_primary_document(text_data: str) -> dict:
     primary_document['trading_symbol'] = xml_dict['issuer']['issuerTradingSymbol']
     primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner'])
 
+    primary_document['non_derivative_transactions'] = []
     if 'nonDerivativeTable' in xml_dict:
         primary_document['non_derivative_transactions'] = parse_transaction_table(xml_dict['nonDerivativeTable'], 'nonDerivativeTransaction')
 
     primary_document['derivative_transactions'] = []
 
-    if 'footnotes' in xml_dict:
-        footnotes = wrap_as_list_or_return_list(xml_dict['footnotes'])
-        primary_document['footnotes'] = [footnote['footnote']['#text'] for footnote in footnotes] 
+
+    primary_document['footnotes'] = []
+    if 'footnotes' in xml_dict and xml_dict['footnotes'] is not None:
+        footnotes = wrap_as_list_or_return_list(xml_dict['footnotes']['footnote'])
+        for footnote in footnotes:
+            primary_document['footnotes'].append(footnote['#text'])
+        
+    primary_document['has_direct_equivalent_control'] = has_direct_equivalent_control(primary_document['footnotes'])
+
 
     return primary_document
 
 
+@handle_exceptions
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     response = requests.get(filing_entry.data_url, headers=SEC_HEADERS)
     

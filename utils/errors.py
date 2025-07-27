@@ -1,3 +1,4 @@
+import traceback
 from pydantic import ValidationError
 
 
@@ -6,13 +7,17 @@ def handle_exceptions(func):
         try:
             return func(*args, **kwargs)
         except ValidationError as e:
-            error = e.errors()[0]
-            print()
-            print(e)
-            print()
-            return None
-        except Exception as e:
-            print(f'Error: {e}')
-            return None
+            print(f'\n{e}')
+            if (args[0].__class__.__name__ == 'RecentFilingEntry'):
+                print(f'DATA URL: {args[0].data_url}')
+            return
+        except AttributeError as e:
+            print(f'\nAttribute Error: {e}')
+            return
+        except Exception as e: 
+            print(traceback.format_exc())
+            if (args[0].__class__.__name__ == 'RecentFilingEntry'):
+                print(f'DATA URL: {args[0].data_url}\n')
+            return
 
     return wrapper
