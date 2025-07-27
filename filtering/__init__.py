@@ -21,6 +21,8 @@ def filter_significant_transactions(filing_data: FilingData) -> bool:
 
 
 def is_direct_ownership(filing_data: FilingData) -> bool:
+    if filing_data.primary_document.has_direct_equivalent_control:
+        return True
     return filing_data.primary_document.owner_relationship == 'D'
 
 
