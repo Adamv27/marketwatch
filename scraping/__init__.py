@@ -185,7 +185,11 @@ def parse_primary_document(text_data: str) -> dict:
     xml_dict = xml_dict['ownershipDocument']
 
     primary_document['trading_symbol'] = xml_dict['issuer']['issuerTradingSymbol']
-    primary_document['owner_relationship'] = parse_reporting_owner_relationship(xml_dict['reportingOwner'])
+
+    reporting_owner = xml_dict['reportingOwner']
+    multiple_reporting_owners = type(reporting_owner) == list
+
+    primary_document['owner_relationship'] = parse_reporting_owner_relationship(reporting_owner)
 
     primary_document['non_derivative_transactions'] = []
     if 'nonDerivativeTable' in xml_dict:
@@ -199,9 +203,10 @@ def parse_primary_document(text_data: str) -> dict:
         footnotes = wrap_as_list_or_return_list(xml_dict['footnotes']['footnote'])
         for footnote in footnotes:
             primary_document['footnotes'].append(footnote['#text'])
-        
-    primary_document['has_direct_equivalent_control'] = has_direct_equivalent_control(primary_document['footnotes'])
 
+    primary_document['has_direct_equivalent_control'] = False
+    if multiple_reporting_owners:
+        primary_document['has_direct_equivalent_control'] = has_direct_equivalent_control(primary_document['footnotes'])
 
     return primary_document
 
