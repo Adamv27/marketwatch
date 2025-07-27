@@ -1,4 +1,5 @@
 from ast import parse
+from textwrap import wrap
 import requests
 import xmltodict
 from bs4 import BeautifulSoup
@@ -164,6 +165,10 @@ def parse_primary_document(text_data: str) -> dict:
         primary_document['non_derivative_transactions'] = parse_transaction_table(xml_dict['nonDerivativeTable'], 'nonDerivativeTransaction')
 
     primary_document['derivative_transactions'] = []
+
+    if 'footnotes' in xml_dict:
+        footnotes = wrap_as_list_or_return_list(xml_dict['footnotes'])
+        primary_document['footnotes'] = [footnote['footnote']['#text'] for footnote in footnotes] 
 
     return primary_document
 

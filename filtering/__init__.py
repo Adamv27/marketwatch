@@ -28,12 +28,20 @@ def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
     return filing_data.primary_document.non_derivative_transactions is not None
 
 
+def is_not_10b5_1(filing_data: FilingData) -> bool:
+    for footnote in filing_data.primary_document.footnotes:
+        if '10b5-1' in footnote.lower():
+            return False
+    return True
+
+
 def should_store_filing(filing_data: FilingData) -> bool:
     filters = [
         filter_transaction_codes,
         contains_non_derivative_transaction,
         filter_significant_transactions,
         is_direct_ownership,
+        is_not_10b5_1,
     ]
 
     for filter in filters:
