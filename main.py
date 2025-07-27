@@ -1,9 +1,10 @@
 from ast import mod
 import time
-
+from scoring import calculate_dip_score
 from scraping import get_recent_filings, get_filing_data
 from api import get_real_time_data, get_company_news, get_earnings_calendar
 from filtering import should_store_filing
+from datetime import datetime
 from utils.errors import handle_exceptions
 
 
@@ -31,6 +32,9 @@ def main():
     
     #print(get_real_time_data(model.company.company_conformed_name))
 
+
+    score = calculate_dip_score("AAPL", datetime(2025, 7, 25))
+    print(score)
 
 if __name__ == '__main__':
     main()
