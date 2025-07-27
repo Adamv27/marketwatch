@@ -2,7 +2,7 @@ allowed_form_types = {'4'}
 
 allowed_transaction_codes = {'P', 'S'} # maybe more like X etc
 
-min_transaction_value = 100,000 # can modify for less or more
+min_transaction_value = 100_000 # can modify for less or more
 
 def filter_form_type(form_type: str) -> bool:
     return form_type in allowed_form_types
