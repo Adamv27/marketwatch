@@ -15,17 +15,21 @@ def main():
     recent_filings = get_recent_filings()
 
     models = []
+    
     for filing in recent_filings:
         model = get_filing_data(filing)
         if model is None:
             continue
         models.append(model)
-        print(f'Successfully parsed filing: {model.company.company_conformed_name}')
+        print(f'Successfully parsed filing: {model.company_name}')
         time.sleep(1 / MAX_REQUESTS_PER_SECOND)
 
+    print('\nFILTERING' + '-' * 50 + '\n')
     for model in models:
         if should_store_filing(model):
-            print(get_real_time_data(model.company.company_conformed_name))
+            print('STORING FILING')
+    
+    #print(get_real_time_data(model.company.company_conformed_name))
 
 
 if __name__ == '__main__':

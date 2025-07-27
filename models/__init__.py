@@ -61,4 +61,8 @@ class FilingData(BaseModel):
     owner: OwnerData
     company: CompanyData
     primary_document: PrimaryDocument
+    company_name: str = '' 
+
+    def model_post_init(self, __context):
+        self.company_name = self.company.company_conformed_name
 
