@@ -4,6 +4,7 @@ import xmltodict
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
 from utils import wrap_as_list_or_return_list
+from filters import filter_form_type, filter_significant_transactions, filter_transaction_codes
 
 
 # SEC requires a user agent with company-specific information
@@ -24,6 +25,10 @@ def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFiling
         cells = row.find_all('td')
 
         form_type = cells[0].text.strip()
+        #filter out form type 
+        if not filter_form_type(form_type):
+            continue
+
         data_endpoints = cells[1].find_all('a')
         text_data_endpoint = data_endpoints[1]['href']
         text_data_url = f'https://www.sec.gov{text_data_endpoint}'
@@ -133,10 +138,23 @@ def parse_transaction_table(xml_dict: str, transaction_type: str) -> dict:
 
     transaction_xml = wrap_as_list_or_return_list(xml_dict[transaction_type])
     for transaction in transaction_xml:
-        if transaction_type == 'nonDerivativeTransaction':
-            transactions.append(parse_non_derivative_transaction(transaction))
-        elif transaction_type == 'derivativeTransaction':
-            transactions.append(parse_derivative_transaction(transaction))
+        parsed_transaction = (
+            parse_non_derivative_transaction(transaction)
+            if transaction_type == 'nonDerivativeTransaction'
+            else parse_derivative_transaction(transaction)
+        ) 
+
+        tx_code = parsed_transaction['transaction_code']
+        shares = parsed_transaction['transaction_shares']
+        price = parsed_transaction['transaction_price_per_share']
+
+        if not filter_transaction_codes(tx_code):
+            continue
+
+        if not filter_significant_transactions(shares, price):
+            continue
+
+        transactions.append(parsed_transaction)
     
     return transactions
 
