@@ -62,6 +62,7 @@ def main():
     
     #print(get_real_time_data(model.company.company_conformed_name))
 
+
     score = calculate_dip_score("AAPL", datetime(2025, 7, 25))
     print(score)
 
