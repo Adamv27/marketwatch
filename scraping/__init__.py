@@ -47,6 +47,7 @@ def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFiling
 
 def get_recent_filings() -> list[RecentFilingEntry]:
     url = 'https://www.sec.gov/cgi-bin/browse-edgar?company=&CIK=&type=4&owner=only&count=100&action=getcurrent'
+    url = 'https://www.sec.gov/cgi-bin/browse-edgar?company=&CIK=&type=4&owner=only&count=100&action=getcurrent'
      
     response = requests.get(url, headers=SEC_HEADERS)
     soup = BeautifulSoup(response.text, 'html.parser')
@@ -126,6 +127,7 @@ def parse_non_derivative_transaction(xml_dict: dict) -> dict:
     transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
     transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
 
+    transaction['transaction_price_per_share'] = 0.0
     transaction['transaction_price_per_share'] = 0.0
     transaction_price_per_share = xml_dict['transactionAmounts']['transactionPricePerShare']
     if 'value' in transaction_price_per_share:
