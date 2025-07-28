@@ -35,7 +35,7 @@ def is_direct_ownership(filing_data: FilingData) -> bool:
 
 def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
     if not filing_data.primary_document.non_derivative_transactions:
-        print(f'{filing_data.company_name} has no non-derivative transactions')
+        print(f'{filing_data.company_name} has no non-derivative transactions.')
         return False
     return True
 
