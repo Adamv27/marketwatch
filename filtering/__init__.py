@@ -18,6 +18,8 @@ def filter_transaction_codes(filing_data: FilingData) -> bool:
     return True
 
 def filter_significant_transactions(filing_data: FilingData) -> bool:
+    # TODO: Should we calculate value from the sum of all transactions?
+    # Why just per transaction?
     min_transaction_value = 100_000
 
     for transaction in filing_data.primary_document.non_derivative_transactions:
@@ -30,7 +32,11 @@ def filter_significant_transactions(filing_data: FilingData) -> bool:
 def is_direct_ownership(filing_data: FilingData) -> bool:
     if filing_data.primary_document.has_direct_equivalent_control:
         return True
-    return filing_data.primary_document.owner_relationship == 'D'
+    
+    for transaction in filing_data.primary_document.non_derivative_transactions:
+        if transaction.ownership_nature == 'D':
+            return True
+    return False
 
 
 def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
@@ -52,7 +58,7 @@ def should_store_filing(filing_data: FilingData) -> bool:
     filters = [
         contains_non_derivative_transaction,
         filter_transaction_codes,
-        filter_significant_transactions,
+        #filter_significant_transactions,
         is_direct_ownership,
         is_not_10b5_1,
     ]
@@ -60,4 +66,6 @@ def should_store_filing(filing_data: FilingData) -> bool:
     for filter in filters:
         if not filter(filing_data):
             return False
+    
+    print(f'{filing_data.company_name} passed all filters')
     return True 
