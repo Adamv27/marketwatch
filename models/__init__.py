@@ -55,6 +55,7 @@ class PrimaryDocument(BaseModel):
     derivative_transactions: list[DerivativeTransaction]
     footnotes: list[str]
     has_direct_equivalent_control: bool
+    data_url: str
 
 
 class FilingData(BaseModel):
