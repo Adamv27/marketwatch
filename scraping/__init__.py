@@ -117,7 +117,13 @@ def parse_non_derivative_transaction(xml_dict: dict) -> dict:
         transaction['transaction_price_per_share'] = transaction_price_per_share['value']
 
     transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
-    transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
+    transaction['shares_owned_following_transaction'] = 0.0 
+    post_transaction_amounts = xml_dict['postTransactionAmounts']
+    if 'sharesOwnedFollowingTransaction' in post_transaction_amounts:
+        transaction['shares_owned_following_transaction'] = post_transaction_amounts['sharesOwnedFollowingTransaction']['value']
+    elif 'valueOwnedFollowingTransaction' in post_transaction_amounts:
+        transaction['shares_owned_following_transaction'] = post_transaction_amounts['valueOwnedFollowingTransaction']['value']
+    
     transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
 
     return transaction
@@ -192,8 +198,9 @@ def parse_primary_document(text_data: str) -> dict:
     primary_document['owner_relationship'] = parse_reporting_owner_relationship(reporting_owner)
 
     primary_document['non_derivative_transactions'] = []
-    if 'nonDerivativeTable' in xml_dict and  'nonDerivativeTransaction' in xml_dict:
-        primary_document['non_derivative_transactions'] = parse_transaction_table(xml_dict['nonDerivativeTable'], 'nonDerivativeTransaction')
+    if 'nonDerivativeTable' in xml_dict and xml_dict['nonDerivativeTable'] is not None:
+        if 'nonDerivativeTransaction' in xml_dict['nonDerivativeTable']:
+            primary_document['non_derivative_transactions'] = parse_transaction_table(xml_dict['nonDerivativeTable'], 'nonDerivativeTransaction')
 
     primary_document['derivative_transactions'] = []
 
@@ -218,5 +225,6 @@ def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     text_data = response.text.split('</SEC-HEADER>')
     input_dict = parse_sec_header(text_data[0])
     input_dict['primary_document'] = parse_primary_document(text_data[1])
+    input_dict['primary_document']['data_url'] = filing_entry.data_url
 
     return FilingData(**input_dict)
