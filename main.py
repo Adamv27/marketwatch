@@ -1,7 +1,6 @@
 import os
 import time
 from datetime import datetime
-
 from models import FilingData
 from scoring import calculate_dip_score
 from scraping import get_recent_filings, get_filing_data
@@ -20,8 +19,6 @@ def dump_models_to_local(models):
         file_path = f'modeldata/{name}_{index}.json'
         with open(file_path, 'w') as f:
             f.write(model.model_dump_json(indent=2))
-
-
 def load_models_from_local():
     models = []
     for file in os.listdir('modeldata'):

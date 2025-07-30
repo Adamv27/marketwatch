@@ -1,7 +1,6 @@
 import requests
 import xmltodict
 import re
-
 from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
 from utils import wrap_as_list_or_return_list
@@ -88,18 +87,34 @@ def parse_reporting_owner_relationship(xml_dict: dict | list) -> str:
         xml_dict = xml_dict[0]
 
     relationship_data = xml_dict['reportingOwnerRelationship']
-    relationships = ['isDirector', 'isOfficer', 'isTenPercentOwner', 'isOther']
+    relationships = ['isOfficer', 'isDirector', 'isTenPercentOwner', 'isOther']
 
-    owner_relationship = None
     for relationship in relationships:
         if relationship in relationship_data and relationship_data[relationship] in ['1', 'true', 'True']:
-            owner_relationship = relationship
+            match relationship:
+                case 'isOfficer':
+                    return normalize_officer_titles(relationship_data.get('officerTitle', '').lower())
+                case 'isDirector' | 'isTenPercentOwner' | 'isOther':
+                    return relationship.split('is')[1].lower()
 
-    match owner_relationship:
-        case 'isDirector' | 'isTenPercentOwner' | 'isOther':
-            return owner_relationship.split('is')[1].lower()
-        case 'isOfficer':
-            return relationship_data['officerTitle'].lower()
+    return 'unknown' 
+        
+#title could be 'Chief Financial Officer' or 'ceo' or 'Cheif Executive Officer' etc
+def normalize_officer_titles(title:str) -> str:
+    title = title.lower().strip()
+
+    if 'chief executive officer' in title or 'ceo' in title:
+        return 'ceo'
+    if 'chief financial officer' in title or 'cfo' in title:
+        return 'cfo'
+    if 'chief operating officer' in title or 'coo' in title:
+        return 'coo'
+    if 'chief technology officer' in title or 'cto' in title:
+        return 'cto'
+    if title.startswith('vp') or 'vice president' in title:
+        return title
+    return title
+
 
 
 def parse_non_derivative_transaction(xml_dict: dict) -> dict:

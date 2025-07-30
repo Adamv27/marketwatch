@@ -70,6 +70,13 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
 
     return round(min(max(dip_score, 0), 1), 3)
 
+def calculate_ownership_score(title:str) -> float:
+
+
+
+
+    return 0.0
+
 
 
 
