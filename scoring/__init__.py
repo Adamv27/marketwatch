@@ -1,14 +1,18 @@
+import logging
 import requests
-from dotenv import load_dotenv;
 import finnhub;
 import os;
 import time
 from datetime import datetime, timedelta
 
-load_dotenv()
+
+_log = logging.getLogger(__name__)
+
+
 finnhub_API_Key = os.getenv('matt_API_Key')
 finnhub_client_MVD = finnhub.Client(api_key=finnhub_API_Key)
 alpha_vantage_key = os.getenv('aplha_vantage_key')
+
 
 def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
     url = 'https://www.alphavantage.co/query'
@@ -24,7 +28,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
 
     time_series = data.get('Time Series (Daily)')
     if not time_series:
-        print(f'No data for {ticker}')
+        _log.warning(f'No data found for ticker: {ticker}')
         return 0.0
 
     price_data = [
@@ -45,7 +49,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
             filing_index = i
             
     if filing_price is None or filing_index is None:
-        print(f'No matching or earlier trading day for {ticker} filing date: {filing_date}')
+        _log.warning(f'No matching or earlier trading day for {ticker} filing date: {filing_date}')
         return 0.0
 
     print(filing_index)
@@ -57,7 +61,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
     print(prior_30_closes)
 
     if len(prior_30_closes) < 10:  # Allow a lower bound fallback
-        print(f'Not enough prior trading days for {ticker}')
+        _log.warning(f'Not enough prior trading days for {ticker}')
         return 0.0
 
     high_30 = max(prior_30_closes)
@@ -66,7 +70,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
         return 0.0
 
     dip_score = (high_30 - filing_price) / high_30
-    print(f'dip score for {ticker} on {filing_date.strftime("%Y-%m-%d")}: {dip_score:.3f}')
+    _log.info(f'dip score for {ticker} on {filing_date.strftime("%Y-%m-%d")}: {dip_score:.3f}')
 
     return round(min(max(dip_score, 0), 1), 3)
 
