@@ -1,4 +1,9 @@
+import logging
+
 from models import FilingData
+
+
+_log = logging.getLogger(__name__)
 
 
 def filter_transaction_codes(filing_data: FilingData) -> bool:
@@ -12,8 +17,7 @@ def filter_transaction_codes(filing_data: FilingData) -> bool:
     )
 
     if not any_allowed_transaction_codes:
-        print(f'{filing_data.company_name} has no allowed transaction codes')
-        print(f'\tCodes: {', '.join(transaction_codes)}')
+        _log.info(f'{filing_data.company_name} has transaction codes: {", ".join(transaction_codes)}')
         return False
     return True
 
@@ -42,7 +46,7 @@ def is_direct_ownership(filing_data: FilingData) -> bool:
 
 def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
     if not filing_data.primary_document.non_derivative_transactions:
-        print(f'{filing_data.company_name} has no non-derivative transactions.')
+        _log.info(f'{filing_data.company_name} has no non-derivative transactions.')
         return False
     return True
 
@@ -50,7 +54,7 @@ def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
 def is_not_10b5_1(filing_data: FilingData) -> bool:
     for footnote in filing_data.primary_document.footnotes:
         if '10b5-1' in footnote.lower():
-            print(f'{filing_data.company_name} is a 10b5-1')
+            _log.info(f'{filing_data.company_name} is a 10b5-1')
             return False
     return True
 
@@ -68,5 +72,4 @@ def should_store_filing(filing_data: FilingData) -> bool:
         if not filter(filing_data):
             return False
     
-    print(f'{filing_data.company_name} passed all filters')
     return True 
