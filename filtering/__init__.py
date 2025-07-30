@@ -17,6 +17,7 @@ def filter_transaction_codes(filing_data: FilingData) -> bool:
         return False
     return True
 
+
 def filter_significant_transactions(filing_data: FilingData) -> bool:
     # TODO: Should we calculate value from the sum of all transactions?
     # Why just per transaction?
