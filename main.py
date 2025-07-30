@@ -1,12 +1,20 @@
 import os
 import time
+import logging
 from datetime import datetime
+from dotenv import load_dotenv
+
 from models import FilingData
 from scoring import calculate_dip_score
 from scraping import get_recent_filings, get_filing_data
-from api import get_real_time_data, get_company_news, get_earnings_calendar
 from filtering import should_store_filing
 from utils.errors import handle_exceptions
+from utils.logging_config import setup_logging
+
+
+load_dotenv()
+setup_logging()
+_log = logging.getLogger(__name__)
 
 
 MAX_REQUESTS_PER_SECOND = 10
@@ -37,7 +45,8 @@ def get_models_from_recent_filings():
         if model is None:
             continue
         models.append(model)
-        print(f'Successfully parsed filing: {model.company_name}')
+
+        _log.info(f'Successfully parsed filing: {model.company_name}')
         time.sleep(1 / MAX_REQUESTS_PER_SECOND)
     
     return models
@@ -52,10 +61,9 @@ def main():
     
     #dump_models_to_local(models)
 
-    print('\nFILTERING' + '-' * 50 + '\n')
     for model in models:
         if should_store_filing(model):
-            print('STORING FILING')
+            _log.info(f'{model.company_name} passed all filters')
     
     score = calculate_dip_score("AAPL", datetime(2025, 7, 25))
     print(score)
