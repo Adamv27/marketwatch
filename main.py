@@ -19,6 +19,8 @@ def dump_models_to_local(models):
         file_path = f'modeldata/{name}_{index}.json'
         with open(file_path, 'w') as f:
             f.write(model.model_dump_json(indent=2))
+
+
 def load_models_from_local():
     models = []
     for file in os.listdir('modeldata'):
@@ -41,13 +43,12 @@ def get_models_from_recent_filings():
     return models
 
 
-
 @handle_exceptions
 def main():
     if USE_LOCAL_DATA:
         models = load_models_from_local()
     else:
-        models = load_models_from_local()
+        models = get_models_from_recent_filings()
     
     #dump_models_to_local(models)
 
@@ -56,15 +57,8 @@ def main():
         if should_store_filing(model):
             print('STORING FILING')
     
-    #print(get_real_time_data(model.company.company_conformed_name))
-
     score = calculate_dip_score("AAPL", datetime(2025, 7, 25))
     print(score)
 
 if __name__ == '__main__':
     main()
-
-    
-    # Potential important metrics for context around buys and sales
-    # print(get_company_news('AAPL', '2025-06-01', '2025-06-01'))
-    # print(get_earnings_calendar('2021-06-10','2021-06-30','AAPL'))
