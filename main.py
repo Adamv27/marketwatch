@@ -1,13 +1,11 @@
 import os
 import time
 from datetime import datetime
-from scoring import calculate_dip_score
 from models import FilingData
 from scoring import calculate_dip_score
 from scraping import get_recent_filings, get_filing_data
 from api import get_real_time_data, get_company_news, get_earnings_calendar
 from filtering import should_store_filing
-from datetime import datetime
 from utils.errors import handle_exceptions
 
 
@@ -21,8 +19,6 @@ def dump_models_to_local(models):
         file_path = f'modeldata/{name}_{index}.json'
         with open(file_path, 'w') as f:
             f.write(model.model_dump_json(indent=2))
-
-
 def load_models_from_local():
     models = []
     for file in os.listdir('modeldata'):
@@ -61,7 +57,6 @@ def main():
             print('STORING FILING')
     
     #print(get_real_time_data(model.company.company_conformed_name))
-
 
     score = calculate_dip_score("AAPL", datetime(2025, 7, 25))
     print(score)
