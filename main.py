@@ -69,6 +69,7 @@ def main():
     #print(get_real_time_data(model.company.company_conformed_name))
 
     score = get_past_closes("AAPL", datetime(2025, 7, 25))
+
     print(score)
 
 if __name__ == '__main__':

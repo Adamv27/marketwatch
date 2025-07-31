@@ -42,7 +42,6 @@ def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> l
         selected = price_data[filing_index:slice_end]
         return [close for _, close in selected]
 
-
 def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
     prior_closes = get_past_closes(ticker, filing_date, lookback=31)
 
@@ -52,9 +51,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
     
     filing_price = prior_closes[0]
     prior_30 = prior_closes[1:31]
-
     high_30 = max(prior_30)
-
     dip_score = (high_30 - filing_price) / high_30
     dip_score = max(0.0, min(1.0, dip_score))
     return round(dip_score, 3)
@@ -86,6 +83,7 @@ def calculate_rsi(ticker: str, filing_date: datetime) -> float:
     #cacluclate daily price change
 
     return 0.0
+
 
 
 
