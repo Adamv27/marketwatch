@@ -5,9 +5,10 @@ from datetime import datetime
 from dotenv import load_dotenv
 
 from models import FilingData
-from scoring import calculate_dip_score
+from scoring import calculate_dip_score, get_past_closes
 from scraping import get_recent_filings, get_filing_data
 from filtering import should_store_filing
+from datetime import datetime
 from utils.errors import handle_exceptions
 from utils.logging_config import setup_logging
 
@@ -65,7 +66,10 @@ def main():
         if should_store_filing(model):
             _log.info(f'{model.company_name} passed all filters')
     
-    score = calculate_dip_score("AAPL", datetime(2025, 7, 25))
+    #print(get_real_time_data(model.company.company_conformed_name))
+
+    score = get_past_closes("AAPL", datetime(2025, 7, 25))
+
     print(score)
 
 if __name__ == '__main__':

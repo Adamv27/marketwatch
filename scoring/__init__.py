@@ -13,73 +13,77 @@ finnhub_API_Key = os.getenv('matt_API_Key')
 finnhub_client_MVD = finnhub.Client(api_key=finnhub_API_Key)
 alpha_vantage_key = os.getenv('aplha_vantage_key')
 
+def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> list[float]:
+        url = 'https://www.alphavantage.co/query'
+        params = {
+            'function': 'TIME_SERIES_DAILY',
+            'symbol': ticker,
+            'outputsize': 'compact',
+            'apikey': alpha_vantage_key
+        }
+
+        response = requests.get(url, params=params, timeout=10)
+        data = response.json()
+
+        time_series = data.get('Time Series (Daily)')
+
+        price_data = [
+            (datetime.strptime(date_str, "%Y-%m-%d"), float(day_data['4. close']))
+            for date_str, day_data in time_series.items()
+        ]
+        price_data = price_data[::-1]
+
+        filing_index = None
+        for i, (date, _) in enumerate(price_data):
+            if date.date() <= filing_date.date():
+                filing_index = i
+
+        slice_end = filing_index + lookback
+        selected = price_data[filing_index:slice_end]
+        return [close for _, close in selected]
 
 def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
-    url = 'https://www.alphavantage.co/query'
-    params = {
-        'function': 'TIME_SERIES_DAILY',
-        'symbol': ticker,
-        'outputsize': 'compact',
-        'apikey': alpha_vantage_key
-    }
+    prior_closes = get_past_closes(ticker, filing_date, lookback=31)
 
-    response = requests.get(url, params=params)
-    data = response.json()
-
-    time_series = data.get('Time Series (Daily)')
-    if not time_series:
-        _log.warning(f'No data found for ticker: {ticker}')
+    if not prior_closes:
+        print('empty prior closes')
         return 0.0
-
-    price_data = [
-        (datetime.strptime(date_str, "%Y-%m-%d"), float(day_data['4. close']))
-        for date_str, day_data in time_series.items()
-    ]
-    price_data = price_data[::-1]
-
-    print(price_data)
-
-    # Find the closest available trading day on or before the filing date
-    filing_price = None
-    filing_index = None
-
-    for i, (date, close) in enumerate(price_data):
-        if date.date() <= filing_date.date():
-            filing_price = close
-            filing_index = i
-            
-    if filing_price is None or filing_index is None:
-        _log.warning(f'No matching or earlier trading day for {ticker} filing date: {filing_date}')
-        return 0.0
-
-    print(filing_index)
-    prior_30_closes = [
-        close for _, close in price_data[max(0, filing_index - 30):filing_index]
-    ]
-
-    print('prior 30 closes')
-    print(prior_30_closes)
-
-    if len(prior_30_closes) < 10:  # Allow a lower bound fallback
-        _log.warning(f'Not enough prior trading days for {ticker}')
-        return 0.0
-
-    high_30 = max(prior_30_closes)
-
-    if high_30 == 0:
-        return 0.0
-
+    
+    filing_price = prior_closes[0]
+    prior_30 = prior_closes[1:31]
+    high_30 = max(prior_30)
     dip_score = (high_30 - filing_price) / high_30
-    _log.info(f'dip score for {ticker} on {filing_date.strftime("%Y-%m-%d")}: {dip_score:.3f}')
+    dip_score = max(0.0, min(1.0, dip_score))
+    return round(dip_score, 3)
 
-    return round(min(max(dip_score, 0), 1), 3)
 
 def calculate_ownership_score(title:str) -> float:
+    match title:
+        case 'ceo':
+            return .95
+        case 'cfo':
+            return .90
+        case 'president' | 'COO':
+            return .75
+        case 'cto':
+            return .65
+        case 'vp':
+            return .50
+        #add case for financial vp
+        case 'director':
+            return .40
+        case 'tenpercentowner':
+            return .30
+        case 'other':
+            return .20
+    return 0.0
 
-
-
+def calculate_rsi(ticker: str, filing_date: datetime) -> float:
+    #track price changes over past 14 days
+    #cacluclate daily price change
 
     return 0.0
+
 
 
 

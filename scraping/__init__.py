@@ -127,6 +127,7 @@ def parse_non_derivative_transaction(xml_dict: dict) -> dict:
     transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
 
     transaction['transaction_price_per_share'] = 0.0
+    transaction['transaction_price_per_share'] = 0.0
     transaction_price_per_share = xml_dict['transactionAmounts']['transactionPricePerShare']
     if 'value' in transaction_price_per_share:
         transaction['transaction_price_per_share'] = transaction_price_per_share['value']
