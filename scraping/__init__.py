@@ -5,6 +5,7 @@ from bs4 import BeautifulSoup
 from models import RecentFilingEntry, FilingData
 from utils import wrap_as_list_or_return_list
 from utils.errors import handle_exceptions
+from datetime import datetime
 
 
 # SEC requires a user agent with company-specific information
@@ -241,5 +242,6 @@ def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
     input_dict = parse_sec_header(text_data[0])
     input_dict['primary_document'] = parse_primary_document(text_data[1])
     input_dict['primary_document']['data_url'] = filing_entry.data_url
+    input_dict['accepted_date'] = datetime.strptime(filing_entry.accepted_date, '%Y-%m-%d%H:%M:%S')
 
     return FilingData(**input_dict)
