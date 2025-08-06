@@ -11,15 +11,18 @@ from filtering import should_store_filing
 from datetime import datetime
 from utils.errors import handle_exceptions
 from utils.logging_config import setup_logging
+from utils.mongo import store_filing_model, setup_mongo
 
 
 load_dotenv()
 setup_logging()
+setup_mongo()
+
 _log = logging.getLogger(__name__)
 
 
 MAX_REQUESTS_PER_SECOND = 10
-USE_LOCAL_DATA = False 
+USE_LOCAL_DATA = True 
 
 
 def dump_models_to_local(models):
@@ -59,7 +62,7 @@ def main():
         models = load_models_from_local()
     else:
         models = get_models_from_recent_filings()
-    
+
     #dump_models_to_local(models)
 
     for model in models:
@@ -67,10 +70,7 @@ def main():
             _log.info(f'{model.company_name} passed all filters')
     
     #print(get_real_time_data(model.company.company_conformed_name))
-
-    score = get_past_closes("AAPL", datetime(2025, 7, 25))
-
-    print(score)
+    #score = get_past_closes("AAPL", datetime(2025, 7, 25))
 
 if __name__ == '__main__':
     main()

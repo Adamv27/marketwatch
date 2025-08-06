@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from datetime import datetime
 
 
 class RecentFilingEntry(BaseModel):
@@ -62,7 +63,8 @@ class FilingData(BaseModel):
     owner: OwnerData
     company: CompanyData
     primary_document: PrimaryDocument
-    company_name: str = '' 
+    company_name: str = ''
+    accepted_date: datetime
 
     def model_post_init(self, __context):
         self.company_name = self.company.company_conformed_name
