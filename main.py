@@ -13,16 +13,14 @@ from utils.errors import handle_exceptions
 from utils.logging_config import setup_logging
 from utils.mongo import store_filing_model, setup_mongo
 
+from config import config
+
 
 load_dotenv()
 setup_logging()
 setup_mongo()
 
 _log = logging.getLogger(__name__)
-
-
-MAX_REQUESTS_PER_SECOND = 10
-USE_LOCAL_DATA = True
 
 
 def dump_models_to_local(models):
@@ -51,19 +49,19 @@ def get_models_from_recent_filings():
         models.append(model)
 
         _log.info(f'Successfully parsed filing: {model.company_name}')
-        time.sleep(1 / MAX_REQUESTS_PER_SECOND)
+        time.sleep(1 / config.MAX_REQUESTS_PER_SECOND)
 
     return models
 
 
 @handle_exceptions
 def main():
-    if USE_LOCAL_DATA:
+    if config.USE_LOCAL_DATA:
         models = load_models_from_local()
     else:
         models = get_models_from_recent_filings()
-
-    #dump_models_to_local(models)
+        if config.SAVE_FILINGS_TO_LOCAL:
+            dump_models_to_local(models)
 
     for model in models:
         if should_store_filing(model):
