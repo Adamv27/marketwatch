@@ -22,7 +22,7 @@ _log = logging.getLogger(__name__)
 
 
 MAX_REQUESTS_PER_SECOND = 10
-USE_LOCAL_DATA = True 
+USE_LOCAL_DATA = True
 
 
 def dump_models_to_local(models):
@@ -52,7 +52,7 @@ def get_models_from_recent_filings():
 
         _log.info(f'Successfully parsed filing: {model.company_name}')
         time.sleep(1 / MAX_REQUESTS_PER_SECOND)
-    
+
     return models
 
 
@@ -68,7 +68,7 @@ def main():
     for model in models:
         if should_store_filing(model):
             _log.info(f'{model.company_name} passed all filters')
-    
+
     #print(get_real_time_data(model.company.company_conformed_name))
     #score = get_past_closes("AAPL", datetime(2025, 7, 25))
 
