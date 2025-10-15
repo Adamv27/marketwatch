@@ -1,0 +1,38 @@
+name: Terraform EC2 Provision
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load AWS creds from JSON
+        run: |
+          echo "AWS_ACCESS_KEY_ID=$(jq -r .AWS_ACCESS_KEY_ID credentials.json)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(jq -r .AWS_SECRET_ACCESS_KEY credentials.json)" >> $GITHUB_ENV
+
+      - name: Build Docker image
+        run: docker build -t terraform-runner .
+
+      - name: Terraform Init
+        run: docker run \
+          -e AWS_ACCESS_KEY_ID=${{ env.AWS_ACCESS_KEY_ID }} \
+          -e AWS_SECRET_ACCESS_KEY=${{ env.AWS_SECRET_ACCESS_KEY }} \
+          terraform-runner init
+
+      - name: Terraform Apply
+        run: docker run \
+          -e AWS_ACCESS_KEY_ID=${{ env.AWS_ACCESS_KEY_ID }} \
+          -e AWS_SECRET_ACCESS_KEY=${{ env.AWS_SECRET_ACCESS_KEY }} \
+          terraform-runner apply -auto-approve
+
