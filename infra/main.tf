@@ -42,7 +42,7 @@ resource "aws_security_group" "ec2_sg" {
 }
 
 resource "aws_instance" "app_server" {
-  ami                    = "ami-077b630ef539aa0b5" # Amazon Linux 2 (update region as needed)
+  ami                    = "ami-077b630ef539aa0b5""
   instance_type          = "t3.micro"
   vpc_security_group_ids = [aws_security_group.ec2_sg.id]
 
@@ -55,8 +55,8 @@ resource "aws_instance" "app_server" {
 
               # Example: run your code from GitHub or local S3
               cd /home/ec2-user
-              git clone https://github.com/yourusername/yourrepo.git
-              cd yourrepo
+              git clone https://github.com/Adamv27/marketwatch.git
+              cd marketwatch 
               nohup python3 app.py > app.log 2>&1 &
               EOF
 
