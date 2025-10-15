@@ -43,7 +43,7 @@ resource "aws_security_group" "ec2_sg" {
 
 resource "aws_instance" "app_server" {
   ami                    = "ami-077b630ef539aa0b5" # Amazon Linux 2 (update region as needed)
-  instance_type          = "t2.micro"
+  instance_type          = "t3.micro"
   vpc_security_group_ids = [aws_security_group.ec2_sg.id]
 
   user_data = <<-EOF
