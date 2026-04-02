@@ -13,6 +13,7 @@ from utils.errors import handle_exceptions
 from utils.logging_config import setup_logging
 from utils.mongo import store_filing_model, setup_mongo
 
+from backend import create_app
 from config import config
 
 
@@ -56,16 +57,18 @@ def get_models_from_recent_filings():
 
 @handle_exceptions
 def main():
-    if config.USE_LOCAL_DATA:
-        models = load_models_from_local()
-    else:
-        models = get_models_from_recent_filings()
-        if config.SAVE_FILINGS_TO_LOCAL:
-            dump_models_to_local(models)
+    app = create_app()
+    app.run(debug=True)
+    #if config.USE_LOCAL_DATA:
+    #    models = load_models_from_local()
+    #else:
+    #    models = get_models_from_recent_filings()
+    #    if config.SAVE_FILINGS_TO_LOCAL:
+    #        dump_models_to_local(models)
 
-    for model in models:
-        if should_store_filing(model):
-            _log.info(f'{model.company_name} passed all filters')
+    #for model in models:
+    #    if should_store_filing(model):
+    #        _log.info(f'{model.company_name} passed all filters')
 
     #print(get_real_time_data(model.company.company_conformed_name))
     #score = get_past_closes("AAPL", datetime(2025, 7, 25))
