@@ -32,22 +32,6 @@ def load_models_from_local():
             models.append(FilingData.model_validate_json(f.read()))
     return models
 """
-    
-""""
-def get_models_from_recent_filings():
-    recent_filings = get_recent_filings()
-    models = []
-    for filing in recent_filings:
-        model = get_filing_data(filing)
-        if model is None:
-            continue
-        models.append(model)
-
-        _log.info(f'Successfully parsed filing: {model.company_name}')
-        time.sleep(1 / config.MAX_REQUESTS_PER_SECOND)
-
-    return models
-"""
 
 def main():
     app = create_app()
