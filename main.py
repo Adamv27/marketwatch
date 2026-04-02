@@ -36,19 +36,7 @@ def load_models_from_local():
 def main():
     app = create_app()
     app.run(debug=True)
-    #if config.USE_LOCAL_DATA:
-    #    models = load_models_from_local()
-    #else:
-    #    models = get_models_from_recent_filings()
-    #    if config.SAVE_FILINGS_TO_LOCAL:
-    #        dump_models_to_local(models)
-
-    #for model in models:
-    #    if should_store_filing(model):
-    #        _log.info(f'{model.company_name} passed all filters')
-
-    #print(get_real_time_data(model.company.company_conformed_name))
-    #score = get_past_closes("AAPL", datetime(2025, 7, 25))
+    
 
 if __name__ == '__main__':
     main()
