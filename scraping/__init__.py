@@ -156,7 +156,7 @@ def parse_derivative_transaction(xml_dict: dict) -> dict:
     transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
     transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
     transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
-    transaction['exiration_date'] = xml_dict['transactionAmounts']['expirationDate']['value']
+    transaction['expiration_date'] = xml_dict['transactionAmounts']['expirationDate']['value']
     transaction['underlying_security_title'] = xml_dict['underlyingSecurity']['underlyingSecurityTitle']['value']
     transaction['underlying_security_shares'] = xml_dict['underlyingSecurity']['underlyingSecurityShares']['value']
     transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']

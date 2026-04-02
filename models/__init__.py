@@ -42,7 +42,7 @@ class DerivativeTransaction(BaseModel):
     transaction_price_per_share: float # What insider paid today to get the derivative
     transaction_shares: float# How many derivative securities were granted/acquired/disposed
     transaction_aquired_disposed_code: str
-    exiration_date: str
+    expiration_date: str
     underlying_security_title: str
     underlying_security_shares: float # How many common shares this option could convert into
     shares_owned_following_transaction: float
