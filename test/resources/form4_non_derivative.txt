@@ -1,0 +1,159 @@
+<SEC-DOCUMENT>0001213900-26-039274.txt : 20260402
+<SEC-HEADER>0001213900-26-039274.hdr.sgml : 20260402
+<ACCEPTANCE-DATETIME>20260402153936
+ACCESSION NUMBER:        0001213900-26-039274
+CONFORMED SUBMISSION TYPE:    4
+PUBLIC DOCUMENT COUNT:        1
+CONFORMED PERIOD OF REPORT:    20260401
+FILED AS OF DATE:        20260402
+DATE AS OF CHANGE:        20260402
+
+REPORTING-OWNER:
+
+    OWNER DATA:
+        COMPANY CONFORMED NAME:            Worley Matthew Eugene
+        CENTRAL INDEX KEY:            0002090481
+        ORGANIZATION NAME:
+
+    FILING VALUES:
+        FORM TYPE:        4
+        SEC ACT:        1934 Act
+        SEC FILE NUMBER:    811-23333
+        FILM NUMBER:        26832968
+
+    MAIL ADDRESS:
+        STREET 1:        C/O UMB FUND SERVICES, INC.
+        STREET 2:        235 WEST GALENA STREET
+        CITY:            MILWAUKEE
+        STATE:            WI
+        ZIP:            53212
+
+ISSUER:
+
+    COMPANY DATA:
+        COMPANY CONFORMED NAME:            Cliffwater Corporate Lending Fund
+        CENTRAL INDEX KEY:            0001735964
+        ORGANIZATION NAME:
+        EIN:                824960854
+        STATE OF INCORPORATION:            DE
+        FISCAL YEAR END:            1231
+
+    BUSINESS ADDRESS:
+        STREET 1:        C/O UMB FUND SERVICES, INC.
+        STREET 2:        235 WEST GALENA STREET
+        CITY:            MILWAUKEE
+        STATE:            WI
+        ZIP:            53212
+        BUSINESS PHONE:        414-299-2200
+
+    MAIL ADDRESS:
+        STREET 1:        C/O UMB FUND SERVICES, INC.
+        STREET 2:        235 WEST GALENA STREET
+        CITY:            MILWAUKEE
+        STATE:            WI
+        ZIP:            53212
+
+    FORMER COMPANY:
+        FORMER CONFORMED NAME:    Cliffwater Direct Lending Fund
+        DATE OF NAME CHANGE:    20180329
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>4
+<SEQUENCE>1
+<FILENAME>ownership.xml
+<TEXT>
+<XML>
+<?xml version="1.0"?>
+<ownershipDocument>
+
+    <schemaVersion>X0609</schemaVersion>
+
+    <documentType>4</documentType>
+
+    <periodOfReport>2026-04-01</periodOfReport>
+
+    <notSubjectToSection16>0</notSubjectToSection16>
+
+    <issuer>
+        <issuerCik>0001735964</issuerCik>
+        <issuerName>Cliffwater Corporate Lending Fund</issuerName>
+        <issuerTradingSymbol>CCLFX</issuerTradingSymbol>
+        <issuerForeignTradingSymbol></issuerForeignTradingSymbol>
+    </issuer>
+
+    <reportingOwner>
+        <reportingOwnerId>
+            <rptOwnerCik>0002090481</rptOwnerCik>
+            <rptOwnerName>Worley Matthew Eugene</rptOwnerName>
+        </reportingOwnerId>
+        <reportingOwnerAddress>
+            <rptOwnerNonUSAddressFlag>false</rptOwnerNonUSAddressFlag>
+            <rptOwnerStreet1>C/O UMB FUND SERVICES, INC.</rptOwnerStreet1>
+            <rptOwnerStreet2>235 WEST GALENA STREET</rptOwnerStreet2>
+            <rptOwnerCity>MILWAUKEE</rptOwnerCity>
+            <rptOwnerState>WI</rptOwnerState>
+            <rptOwnerZipCode>53212</rptOwnerZipCode>
+            <rptOwnerStateDescription></rptOwnerStateDescription>
+        </reportingOwnerAddress>
+        <reportingOwnerRelationship>
+            <isDirector>1</isDirector>
+            <isOfficer>0</isOfficer>
+            <isTenPercentOwner>0</isTenPercentOwner>
+            <isOther>0</isOther>
+            <officerTitle></officerTitle>
+            <otherText></otherText>
+        </reportingOwnerRelationship>
+    </reportingOwner>
+
+    <aff10b5One>0</aff10b5One>
+
+    <nonDerivativeTable>
+        <nonDerivativeTransaction>
+            <securityTitle>
+                <value>Class I Shares</value>
+            </securityTitle>
+            <transactionDate>
+                <value>2026-04-01</value>
+            </transactionDate>
+            <deemedExecutionDate>
+                <value>2026-04-01</value>
+            </deemedExecutionDate>
+            <transactionCoding>
+                <transactionFormType>4</transactionFormType>
+                <transactionCode>P</transactionCode>
+                <equitySwapInvolved>0</equitySwapInvolved>
+            </transactionCoding>
+            <transactionTimeliness></transactionTimeliness>
+            <transactionAmounts>
+                <transactionShares>
+                    <value>28462.998</value>
+                </transactionShares>
+                <transactionPricePerShare>
+                    <value>10.54</value>
+                </transactionPricePerShare>
+                <transactionAcquiredDisposedCode>
+                    <value>A</value>
+                </transactionAcquiredDisposedCode>
+            </transactionAmounts>
+            <postTransactionAmounts>
+                <sharesOwnedFollowingTransaction>
+                    <value>28462.998</value>
+                </sharesOwnedFollowingTransaction>
+            </postTransactionAmounts>
+            <ownershipNature>
+                <directOrIndirectOwnership>
+                    <value>D</value>
+                </directOrIndirectOwnership>
+            </ownershipNature>
+        </nonDerivativeTransaction>
+    </nonDerivativeTable>
+
+    <ownerSignature>
+        <signatureName>/s/ Matthew Eugene Worley</signatureName>
+        <signatureDate>2026-04-02</signatureDate>
+    </ownerSignature>
+</ownershipDocument>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>

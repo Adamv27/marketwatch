@@ -16,7 +16,7 @@ class OwnerData(BaseModel):
 
 class CompanyData(BaseModel):
     company_conformed_name: str
-    standard_industrial_classification: str
+    standard_industrial_classification: str = ''
     organization_name: str
     cik: str
 
