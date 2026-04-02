@@ -167,11 +167,16 @@ def parse_derivative_transaction(xml_dict: dict) -> dict:
     transaction = {}
 
     transaction['security_title'] = xml_dict['securityTitle']['value']
-    transaction['conversion_or_exercise_price'] = xml_dict['conversionOrExercisePrice']['value']
+    transaction['conversion_or_exercise_price'] = None
+    if 'value' in xml_dict.get('conversionOrExercisePrice', {}):
+        transaction['conversion_or_exercise_price'] = xml_dict['conversionOrExercisePrice']['value']
     transaction['transaction_date'] = xml_dict['transactionDate']['value']
     transaction['transaction_code'] = xml_dict['transactionCoding']['transactionCode']
     transaction['is_equity_swap'] = xml_dict['transactionCoding']['equitySwapInvolved']
-    transaction['transaction_price_per_share'] = xml_dict['transactionAmounts']['transactionPricePerShare']['value']
+    transaction['transaction_price_per_share'] = 0.0
+    transaction_price_per_share = xml_dict['transactionAmounts']['transactionPricePerShare']
+    if 'value' in transaction_price_per_share:
+        transaction['transaction_price_per_share'] = transaction_price_per_share['value']
     transaction['transaction_shares'] = xml_dict['transactionAmounts']['transactionShares']['value']
     transaction['transaction_aquired_disposed_code'] = xml_dict['transactionAmounts']['transactionAcquiredDisposedCode']['value']
     transaction['expiration_date'] = None
