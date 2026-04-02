@@ -20,6 +20,7 @@ SEC_HEADERS = {
 
 def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFilingEntry]:
     recent_filings = []
+    seen_accession_numbers = set()
     rows = filing_table.find_all('tr')
     for index in range(2, len(rows), 2):
         row = rows[index]
@@ -33,6 +34,12 @@ def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFiling
         data_endpoints = cells[1].find_all('a')
         text_data_endpoint = data_endpoints[1]['href']
         text_data_url = f'https://www.sec.gov{text_data_endpoint}'
+
+        accession_number = text_data_url.split('/')[-1]
+        if accession_number in seen_accession_numbers:
+            continue
+        seen_accession_numbers.add(accession_number)
+
         accepted_date = cells[3].text.strip()
 
         input_dict = {
