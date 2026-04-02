@@ -1,6 +1,6 @@
 import xmltodict
 
-from scraping import parse_transaction_table
+from backend.scraping import parse_transaction_table
 from models import NonDerivativeTransaction
 
 

@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 from models import FilingData
 from scoring import calculate_dip_score, get_past_closes
-from scraping import get_recent_filings, get_filing_data
+from backend.scraping import get_recent_filings, get_filing_data
 from filtering import should_store_filing
 from datetime import datetime
 from utils.errors import handle_exceptions

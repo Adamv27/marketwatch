@@ -1,4 +1,4 @@
-from scraping import parse_sec_header, parse_primary_document
+from backend.scraping import parse_sec_header, parse_primary_document
 from models import OwnerData, CompanyData, PrimaryDocument, FilingData, NonDerivativeTransaction
 from datetime import datetime
 
