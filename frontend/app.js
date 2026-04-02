@@ -1,7 +1,7 @@
 const API_URL = 'http://localhost:5000';
 
 const statusEl = document.getElementById('status');
-const fetchBtn = document.getElementById('fetch-filings-btn');
+const parseBtn = document.getElementById('parse-filings-btn');
 const filingsContainer = document.getElementById('filings-container');
 
 async function checkHealth() {
@@ -16,20 +16,20 @@ async function checkHealth() {
     }
 }
 
-async function fetchRecentFilings() {
-    fetchBtn.disabled = true;
-    fetchBtn.textContent = 'Fetching...';
+async function parseRecentFilings() {
+    parseBtn.disabled = true;
+    parseBtn.textContent = 'Parsing...';
     filingsContainer.innerHTML = '';
 
     try {
-        const response = await fetch(`${API_URL}/filings/recent`);
+        const response = await fetch(`${API_URL}/filings/parse`, { method: 'POST' });
         const filings = await response.json();
         renderFilings(filings);
     } catch (err) {
-        filingsContainer.innerHTML = `<p class="error">Failed to fetch filings: ${err.message}</p>`;
+        filingsContainer.innerHTML = `<p class="error">Failed to parse filings: ${err.message}</p>`;
     } finally {
-        fetchBtn.disabled = false;
-        fetchBtn.textContent = 'Fetch Recent Filings';
+        parseBtn.disabled = false;
+        parseBtn.textContent = 'Parse Recent Filings';
     }
 }
 
@@ -48,23 +48,37 @@ function renderFilings(filings) {
     table.innerHTML = `
         <thead>
             <tr>
-                <th>Form Type</th>
-                <th>Accepted Date</th>
-                <th>Data URL</th>
+                <th>Company</th>
+                <th>Ticker</th>
+                <th>Owner</th>
+                <th>Relationship</th>
+                <th>Transactions</th>
+                <th>Accepted</th>
+                <th>Filing</th>
             </tr>
         </thead>
         <tbody>
-            ${filings.map(f => `
+            ${filings.map(f => {
+                const txns = f.primary_document.non_derivative_transactions;
+                const txnSummary = txns.map(t => {
+                    const action = t.transaction_aquired_disposed_code === 'A' ? 'Buy' : 'Sell';
+                    return `${action} ${Number(t.transaction_shares).toLocaleString()} @ $${Number(t.transaction_price_per_share).toFixed(2)}`;
+                }).join('<br>');
+                return `
                 <tr>
-                    <td>${f.form_type}</td>
-                    <td>${f.accepted_date}</td>
-                    <td><a href="${f.data_url}" target="_blank">View</a></td>
-                </tr>
-            `).join('')}
+                    <td>${f.company.company_conformed_name}</td>
+                    <td>${f.primary_document.trading_symbol}</td>
+                    <td>${f.owner.company_conformed_name}</td>
+                    <td>${f.primary_document.owner_relationship}</td>
+                    <td>${txnSummary || '-'}</td>
+                    <td>${new Date(f.accepted_date).toLocaleString()}</td>
+                    <td><a href="${f.primary_document.data_url}" target="_blank">View</a></td>
+                </tr>`;
+            }).join('')}
         </tbody>
     `;
     filingsContainer.appendChild(table);
 }
 
-fetchBtn.addEventListener('click', fetchRecentFilings);
+parseBtn.addEventListener('click', parseRecentFilings);
 checkHealth();
