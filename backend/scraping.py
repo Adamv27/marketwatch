@@ -2,7 +2,7 @@ import requests
 import xmltodict
 import re
 from bs4 import BeautifulSoup
-from models import RecentFilingEntry, FilingData
+from backend.models import RecentFilingEntry, FilingData
 from backend.utils import wrap_as_list_or_return_list
 from backend.utils.errors import handle_exceptions
 from datetime import datetime

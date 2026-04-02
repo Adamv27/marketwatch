@@ -1,7 +1,7 @@
 import xmltodict
 
 from backend.scraping import parse_transaction_table
-from models import NonDerivativeTransaction
+from backend.models import NonDerivativeTransaction
 
 
 def load_xml_file(file_path: str) -> str:

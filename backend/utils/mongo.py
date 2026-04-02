@@ -1,5 +1,5 @@
 from pymongo import MongoClient
-from models import FilingData
+from backend.models import FilingData
 from datetime import timedelta
 
 

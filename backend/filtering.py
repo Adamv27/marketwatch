@@ -1,6 +1,6 @@
 import logging
 
-from models import FilingData
+from backend.models import FilingData
 
 
 _log = logging.getLogger(__name__)
