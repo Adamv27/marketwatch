@@ -63,18 +63,29 @@ def get_recent_filings() -> list[RecentFilingEntry]:
 def parse_sec_header(text_data: str) -> dict:
     owner_data = {}
     company_data = {}
-    lines = text_data.split('\n')
+    current_section = None
 
-    for index, line in enumerate(lines):
-        if 'OWNER DATA:' in line:
-            owner_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
-            owner_data['cik'] = lines[index + 2].split(':')[1].strip()
-            owner_data['organization_name'] = lines[index + 3].split(':')[1].strip()
-        elif 'COMPANY DATA:' in line:
-            company_data['company_conformed_name'] = lines[index + 1].split(':')[1].strip()
-            company_data['cik'] = lines[index + 2].split(':')[1].strip()
-            company_data['standard_industrial_classification'] = lines[index + 3].split(':')[1].strip()
-            company_data['organization_name'] = lines[index + 4].split(':')[1].strip()
+    for line in text_data.split('\n'):
+        stripped = line.strip()
+
+        if 'OWNER DATA:' in stripped:
+            current_section = 'owner'
+        elif 'COMPANY DATA:' in stripped:
+            current_section = 'company'
+
+        if current_section is None:
+            continue
+
+        target = owner_data if current_section == 'owner' else company_data
+
+        if 'COMPANY CONFORMED NAME:' in stripped:
+            target['company_conformed_name'] = stripped.split('COMPANY CONFORMED NAME:')[1].strip()
+        elif 'CENTRAL INDEX KEY:' in stripped:
+            target['cik'] = stripped.split('CENTRAL INDEX KEY:')[1].strip()
+        elif 'STANDARD INDUSTRIAL CLASSIFICATION:' in stripped:
+            target['standard_industrial_classification'] = stripped.split('STANDARD INDUSTRIAL CLASSIFICATION:')[1].strip()
+        elif 'ORGANIZATION NAME:' in stripped:
+            target['organization_name'] = stripped.split('ORGANIZATION NAME:')[1].strip()
 
     return {
         'owner': owner_data,
