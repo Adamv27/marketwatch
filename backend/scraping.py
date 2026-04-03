@@ -53,8 +53,8 @@ def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFiling
     return recent_filings
 
 
-def get_recent_filings() -> list[RecentFilingEntry]:
-    url = 'https://www.sec.gov/cgi-bin/browse-edgar?company=&CIK=&type=4&owner=only&count=100&action=getcurrent'
+def get_recent_filings(count: int = 100) -> list[RecentFilingEntry]:
+    url = f'https://www.sec.gov/cgi-bin/browse-edgar?company=&CIK=&type=4&owner=only&count={count}&action=getcurrent'
      
     response = requests.get(url, headers=SEC_HEADERS)
     soup = BeautifulSoup(response.text, 'html.parser')

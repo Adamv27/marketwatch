@@ -2,7 +2,12 @@ const API_URL = 'http://localhost:5000';
 
 const statusEl = document.getElementById('status');
 const parseBtn = document.getElementById('parse-filings-btn');
+const scraperToggleBtn = document.getElementById('scraper-toggle-btn');
+const scraperStatusEl = document.getElementById('scraper-status');
 const filingsContainer = document.getElementById('filings-container');
+
+let scraperActive = false;
+let statusPollInterval = null;
 
 async function checkHealth() {
     try {
@@ -31,6 +36,53 @@ async function parseRecentFilings() {
         parseBtn.disabled = false;
         parseBtn.textContent = 'Parse Recent Filings';
     }
+}
+
+async function checkScraperStatus() {
+    try {
+        const res = await fetch(`${API_URL}/filings/status`);
+        const data = await res.json();
+        scraperActive = data.is_active;
+        updateToggleButton();
+        updateScraperStatus(data);
+    } catch {
+        scraperStatusEl.textContent = '';
+    }
+}
+
+async function toggleScraper() {
+    scraperToggleBtn.disabled = true;
+    const endpoint = scraperActive ? '/filings/stop' : '/filings/start';
+    try {
+        await fetch(`${API_URL}${endpoint}`, { method: 'POST' });
+        await checkScraperStatus();
+    } finally {
+        scraperToggleBtn.disabled = false;
+    }
+
+    if (scraperActive && !statusPollInterval) {
+        statusPollInterval = setInterval(checkScraperStatus, 5000);
+    } else if (!scraperActive && statusPollInterval) {
+        clearInterval(statusPollInterval);
+        statusPollInterval = null;
+    }
+}
+
+function updateToggleButton() {
+    scraperToggleBtn.textContent = scraperActive
+        ? 'Stop Continuous Scraping'
+        : 'Start Continuous Scraping';
+}
+
+function updateScraperStatus(data) {
+    if (!data.is_active && data.filings_processed === 0) {
+        scraperStatusEl.textContent = '';
+        return;
+    }
+    const parts = [`Filings parsed: ${data.filings_processed}`, `Seen: ${data.seen_count}`];
+    if (data.errors > 0) parts.push(`Errors: ${data.errors}`);
+    if (data.is_active) parts.push('Polling...');
+    scraperStatusEl.textContent = parts.join(' | ');
 }
 
 function renderFilings(filings) {
@@ -81,4 +133,11 @@ function renderFilings(filings) {
 }
 
 parseBtn.addEventListener('click', parseRecentFilings);
+scraperToggleBtn.addEventListener('click', toggleScraper);
+
 checkHealth();
+checkScraperStatus().then(() => {
+    if (scraperActive) {
+        statusPollInterval = setInterval(checkScraperStatus, 5000);
+    }
+});
