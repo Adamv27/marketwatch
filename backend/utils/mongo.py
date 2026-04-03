@@ -1,6 +1,6 @@
 from pymongo import MongoClient
 from backend.models import FilingData
-from datetime import timedelta
+from config import config
 
 
 client = MongoClient("mongodb://localhost:27017")
@@ -13,7 +13,7 @@ def setup_mongo():
         db.filings.create_index('primary_document.trading_symbol')
         db.filings.create_index(
             'accepted_date',
-            expireAfterSeconds=timedelta(weeks=2).total_seconds()
+            expireAfterSeconds=int(config.FILINGS_TTL.total_seconds())
         )
 
 
@@ -21,6 +21,9 @@ def store_filing_model(model: FilingData):
     db.filings.insert_one(model.model_dump())
 
 
-def get_filings_by_ticker(ticker: str):
-    filings = db.filings.find({'primary_document.trading_symbol': ticker})
-    return filings if filings.count() > 0 else [] 
+def get_all_filings() -> list[dict]:
+    return list(db.filings.find())
+
+
+def get_filings_by_ticker(ticker: str) -> list[dict]:
+    return list(db.filings.find({'primary_document.trading_symbol': ticker}))

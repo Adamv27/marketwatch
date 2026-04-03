@@ -2,6 +2,7 @@ import threading
 import time
 import logging
 from backend.scraping import get_recent_filings, get_filing_data
+from backend.utils.mongo import store_filing_model, get_all_filings
 from config import config
 
 _log = logging.getLogger(__name__)
@@ -10,7 +11,6 @@ _lock = threading.Lock()
 _stop_event = threading.Event()
 _thread: threading.Thread | None = None
 _seen_urls: set[str] = set()
-_parsed_filings: list = []
 _stats = {
     "filings_processed": 0,
     "errors": 0,
@@ -35,8 +35,8 @@ def _polling_loop():
                 try:
                     model = get_filing_data(entry)
                     if model is not None:
+                        store_filing_model(model)
                         with _lock:
-                            _parsed_filings.append(model)
                             _stats["filings_processed"] += 1
                         _log.info(f"Parsed filing: {model.company_name}")
                 except Exception as e:
@@ -86,5 +86,4 @@ def get_status() -> dict:
 
 
 def get_parsed_filings() -> list:
-    with _lock:
-        return list(_parsed_filings)
+    return get_all_filings()

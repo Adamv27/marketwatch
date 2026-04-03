@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from datetime import timedelta
 
 class Config(BaseModel):
     MAX_REQUESTS_PER_SECOND: int = 10
@@ -8,6 +9,8 @@ class Config(BaseModel):
 
     USE_LOCAL_DATA: bool = False
     SAVE_FILINGS_TO_LOCAL: bool = False
+
+    FILINGS_TTL: timedelta = timedelta(minutes=5)
 
 
 config = Config()
