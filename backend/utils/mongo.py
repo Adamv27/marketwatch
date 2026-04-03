@@ -1,7 +1,9 @@
+import logging
 from pymongo import MongoClient
 from backend.models import FilingData
 from config import config
 
+_log = logging.getLogger(__name__)
 
 client = MongoClient("mongodb://localhost:27017")
 db = client['filing-database']
@@ -18,6 +20,7 @@ def setup_mongo():
 
 
 def store_filing_model(model: FilingData):
+    _log.info(f"Storing filing: {model.company_name} ({model.primary_document.trading_symbol})")
     db.filings.insert_one(model.model_dump())
 
 

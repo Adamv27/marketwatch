@@ -2,6 +2,7 @@ import threading
 import time
 import logging
 from backend.scraping import get_recent_filings, get_filing_data
+from backend.filtering import filing_passes_filters
 from backend.utils.mongo import store_filing_model, get_all_filings
 from config import config
 
@@ -34,7 +35,7 @@ def _polling_loop():
                     break
                 try:
                     model = get_filing_data(entry)
-                    if model is not None:
+                    if model is not None and filing_passes_filters(model):
                         store_filing_model(model)
                         with _lock:
                             _stats["filings_processed"] += 1

@@ -59,13 +59,13 @@ def is_not_10b5_1(filing_data: FilingData) -> bool:
     return True
 
 
-def should_store_filing(filing_data: FilingData) -> bool:
+def filing_passes_filters(filing_data: FilingData) -> bool:
     filters = [
         contains_non_derivative_transaction,
         filter_transaction_codes,
         #filter_significant_transactions,
         is_direct_ownership,
-        is_not_10b5_1,
+        #is_not_10b5_1,
     ]
 
     for filter in filters:
