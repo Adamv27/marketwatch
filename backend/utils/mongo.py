@@ -10,13 +10,21 @@ db = client['filing-database']
 
 
 def setup_mongo():
+    ttl_seconds = int(config.FILINGS_TTL.total_seconds())
+
     if 'filings' not in db.list_collection_names():
         db.create_collection('filings')
         db.filings.create_index('primary_document.trading_symbol')
-        db.filings.create_index(
-            'accepted_date',
-            expireAfterSeconds=int(config.FILINGS_TTL.total_seconds())
-        )
+        db.filings.create_index('accepted_date', expireAfterSeconds=ttl_seconds)
+        return
+
+    db.command({
+        'collMod': 'filings',
+        'index': {
+            'keyPattern': {'accepted_date': 1},
+            'expireAfterSeconds': ttl_seconds,
+        },
+    })
 
 
 def store_filing_model(model: FilingData):
