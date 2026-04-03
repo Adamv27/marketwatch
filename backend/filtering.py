@@ -51,12 +51,21 @@ def contains_non_derivative_transaction(filing_data: FilingData) -> bool:
     return True
 
 
+def transaction_is_10b5_1(transaction, footnotes: dict[str, str]) -> bool:
+    for fid in transaction.footnote_ids:
+        if fid in footnotes and '10b5-1' in footnotes[fid].lower():
+            return True
+    return False
+
+
 def is_not_10b5_1(filing_data: FilingData) -> bool:
-    for footnote in filing_data.primary_document.footnotes:
-        if '10b5-1' in footnote.lower():
-            _log.info(f'{filing_data.company_name} is a 10b5-1')
-            return False
-    return True
+    allowed_codes = {'P', 'S'}
+    footnotes = filing_data.primary_document.footnotes
+    for transaction in filing_data.primary_document.non_derivative_transactions:
+        if transaction.transaction_code in allowed_codes and not transaction_is_10b5_1(transaction, footnotes):
+            return True
+    _log.info(f'{filing_data.company_name} has no non-10b5-1 P/S transactions')
+    return False
 
 
 def filing_passes_filters(filing_data: FilingData) -> bool:
@@ -65,7 +74,7 @@ def filing_passes_filters(filing_data: FilingData) -> bool:
         filter_transaction_codes,
         #filter_significant_transactions,
         is_direct_ownership,
-        #is_not_10b5_1,
+        is_not_10b5_1,
     ]
 
     for filter in filters:

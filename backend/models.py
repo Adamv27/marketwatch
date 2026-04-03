@@ -31,6 +31,7 @@ class NonDerivativeTransaction(BaseModel):
     transaction_aquired_disposed_code: str
     shares_owned_following_transaction: float
     ownership_nature: str # Direct or indirect
+    footnote_ids: list[str] = []
 
 
 class DerivativeTransaction(BaseModel):
@@ -47,6 +48,7 @@ class DerivativeTransaction(BaseModel):
     underlying_security_shares: float # How many common shares this option could convert into
     shares_owned_following_transaction: float
     ownership_nature: str # Direct or indirect
+    footnote_ids: list[str] = []
 
 
 class PrimaryDocument(BaseModel):
@@ -54,7 +56,7 @@ class PrimaryDocument(BaseModel):
     trading_symbol: str
     non_derivative_transactions: list[NonDerivativeTransaction]
     derivative_transactions: list[DerivativeTransaction]
-    footnotes: list[str]
+    footnotes: dict[str, str]
     has_direct_equivalent_control: bool
     data_url: str
 

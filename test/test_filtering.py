@@ -6,12 +6,13 @@ from backend.filtering import (
     contains_non_derivative_transaction,
     filter_transaction_codes,
     is_direct_ownership,
+    is_not_10b5_1,
 )
 
 
 def make_filing(
     transactions: list[NonDerivativeTransaction] | None = None,
-    footnotes: list[str] | None = None,
+    footnotes: dict[str, str] | None = None,
     has_direct_equivalent_control: bool = False,
 ) -> FilingData:
     return FilingData(
@@ -22,7 +23,7 @@ def make_filing(
             trading_symbol="TEST",
             non_derivative_transactions=transactions or [],
             derivative_transactions=[],
-            footnotes=footnotes or [],
+            footnotes=footnotes or {},
             has_direct_equivalent_control=has_direct_equivalent_control,
             data_url="https://example.com/filing",
         ),
@@ -30,7 +31,7 @@ def make_filing(
     )
 
 
-def make_transaction(code: str = "P", ownership_nature: str = "D") -> NonDerivativeTransaction:
+def make_transaction(code: str = "P", ownership_nature: str = "D", footnote_ids: list[str] | None = None) -> NonDerivativeTransaction:
     return NonDerivativeTransaction(
         security_title="Common Stock",
         transaction_date="2026-04-01",
@@ -41,6 +42,7 @@ def make_transaction(code: str = "P", ownership_nature: str = "D") -> NonDerivat
         transaction_aquired_disposed_code="A",
         shares_owned_following_transaction=5000,
         ownership_nature=ownership_nature,
+        footnote_ids=footnote_ids or [],
     )
 
 
@@ -126,3 +128,48 @@ def test_direct_equivalent_control_passes():
 def test_no_transactions_and_no_control_fails():
     filing = make_filing([])
     assert is_direct_ownership(filing) is False
+
+
+# is_not_10b5_1
+
+def test_no_footnotes_passes_10b5_1():
+    filing = make_filing([make_transaction()])
+    assert is_not_10b5_1(filing) is True
+
+
+def test_transaction_with_10b5_1_footnote_fails():
+    footnotes = {"F1": "The sales were effected pursuant to a Rule 10b5-1 plan."}
+    filing = make_filing([make_transaction("S", footnote_ids=["F1"])], footnotes=footnotes)
+    assert is_not_10b5_1(filing) is False
+
+
+def test_transaction_with_non_10b5_1_footnote_passes():
+    footnotes = {"F1": "Shares held in a family trust."}
+    filing = make_filing([make_transaction("P", footnote_ids=["F1"])], footnotes=footnotes)
+    assert is_not_10b5_1(filing) is True
+
+
+def test_10b5_1_on_one_transaction_passes_if_other_is_not():
+    footnotes = {"F1": "Pursuant to a Rule 10b5-1 plan.", "F2": "Direct ownership."}
+    txns = [
+        make_transaction("P", footnote_ids=["F2"]),
+        make_transaction("S", footnote_ids=["F1"]),
+    ]
+    filing = make_filing(txns, footnotes=footnotes)
+    assert is_not_10b5_1(filing) is True
+
+
+def test_all_ps_transactions_10b5_1_fails():
+    footnotes = {"F1": "Pursuant to a Rule 10b5-1 plan."}
+    txns = [
+        make_transaction("P", footnote_ids=["F1"]),
+        make_transaction("S", footnote_ids=["F1"]),
+    ]
+    filing = make_filing(txns, footnotes=footnotes)
+    assert is_not_10b5_1(filing) is False
+
+
+def test_transaction_without_footnote_ids_passes():
+    footnotes = {"F1": "Pursuant to a Rule 10b5-1 plan."}
+    filing = make_filing([make_transaction("P")], footnotes=footnotes)
+    assert is_not_10b5_1(filing) is True

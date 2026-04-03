@@ -33,7 +33,8 @@ def test_parse_primary_document():
     assert result['non_derivative_transactions'] == []
     assert result['derivative_transactions'] == []
     assert len(result['footnotes']) == 3
-    assert 'deferred stock unit' in result['footnotes'][0].lower()
+    assert 'F1' in result['footnotes']
+    assert 'deferred stock unit' in result['footnotes']['F1'].lower()
     assert result['has_direct_equivalent_control'] is False
 
 
@@ -76,7 +77,7 @@ def test_non_derivative_filing():
     assert primary_doc['trading_symbol'] == 'CCLFX'
     assert primary_doc['owner_relationship'] == 'director'
     assert primary_doc['derivative_transactions'] == []
-    assert primary_doc['footnotes'] == []
+    assert primary_doc['footnotes'] == {}
     assert len(primary_doc['non_derivative_transactions']) == 1
 
     txn = NonDerivativeTransaction(**primary_doc['non_derivative_transactions'][0])

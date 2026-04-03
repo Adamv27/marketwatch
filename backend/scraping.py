@@ -136,6 +136,22 @@ def normalize_officer_titles(title:str) -> str:
 
 
 
+def extract_footnote_ids(xml_dict: dict | list) -> list[str]:
+    ids = []
+    if isinstance(xml_dict, list):
+        for item in xml_dict:
+            ids.extend(extract_footnote_ids(item))
+    elif isinstance(xml_dict, dict):
+        for key, value in xml_dict.items():
+            if key == 'footnoteId':
+                refs = wrap_as_list_or_return_list(value)
+                for ref in refs:
+                    ids.append(ref['@id'])
+            elif isinstance(value, (dict, list)):
+                ids.extend(extract_footnote_ids(value))
+    return ids
+
+
 def parse_non_derivative_transaction(xml_dict: dict) -> dict:
     transaction = {}
 
@@ -159,6 +175,7 @@ def parse_non_derivative_transaction(xml_dict: dict) -> dict:
         transaction['shares_owned_following_transaction'] = post_transaction_amounts['valueOwnedFollowingTransaction']['value']
     
     transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
+    transaction['footnote_ids'] = extract_footnote_ids(xml_dict)
 
     return transaction
 
@@ -186,6 +203,7 @@ def parse_derivative_transaction(xml_dict: dict) -> dict:
     transaction['underlying_security_shares'] = xml_dict['underlyingSecurity']['underlyingSecurityShares']['value']
     transaction['shares_owned_following_transaction'] = xml_dict['postTransactionAmounts']['sharesOwnedFollowingTransaction']['value']
     transaction['ownership_nature'] = xml_dict['ownershipNature']['directOrIndirectOwnership']['value']
+    transaction['footnote_ids'] = extract_footnote_ids(xml_dict)
 
     return transaction
 
@@ -206,7 +224,7 @@ def parse_transaction_table(xml_dict: dict, transaction_type: str) -> dict:
     return transactions
 
 
-def has_direct_equivalent_control(footnotes: list[str]) -> bool:
+def has_direct_equivalent_control(footnotes: dict[str, str]) -> bool:
     control_phrases = [
         r"sole power to vote",
         r"sole power to dispose",
@@ -215,7 +233,7 @@ def has_direct_equivalent_control(footnotes: list[str]) -> bool:
         r"beneficially owned by .* and indirectly by",
     ]
 
-    for footnote in footnotes:
+    for footnote in footnotes.values():
         for phrase in control_phrases:
             if re.search(phrase, footnote):
                 return True
@@ -246,11 +264,11 @@ def parse_primary_document(text_data: str) -> dict:
     primary_document['derivative_transactions'] = []
 
 
-    primary_document['footnotes'] = []
+    primary_document['footnotes'] = {}
     if 'footnotes' in xml_dict and xml_dict['footnotes'] is not None:
         footnotes = wrap_as_list_or_return_list(xml_dict['footnotes']['footnote'])
         for footnote in footnotes:
-            primary_document['footnotes'].append(footnote['#text'])
+            primary_document['footnotes'][footnote['@id']] = footnote['#text']
 
     primary_document['has_direct_equivalent_control'] = False
     if multiple_reporting_owners:
