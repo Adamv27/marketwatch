@@ -3,6 +3,7 @@ const API_URL = 'http://localhost:5000';
 const statusEl = document.getElementById('status');
 const parseBtn = document.getElementById('parse-filings-btn');
 const scraperToggleBtn = document.getElementById('scraper-toggle-btn');
+const loadFilingsBtn = document.getElementById('load-filings-btn');
 const scraperStatusEl = document.getElementById('scraper-status');
 const filingsContainer = document.getElementById('filings-container');
 
@@ -132,8 +133,26 @@ function renderFilings(filings) {
     filingsContainer.appendChild(table);
 }
 
+async function loadStoredFilings() {
+    loadFilingsBtn.disabled = true;
+    loadFilingsBtn.textContent = 'Loading...';
+    filingsContainer.innerHTML = '';
+
+    try {
+        const response = await fetch(`${API_URL}/filings`);
+        const filings = await response.json();
+        renderFilings(filings);
+    } catch (err) {
+        filingsContainer.innerHTML = `<p class="error">Failed to load filings: ${err.message}</p>`;
+    } finally {
+        loadFilingsBtn.disabled = false;
+        loadFilingsBtn.textContent = 'Load Stored Filings';
+    }
+}
+
 parseBtn.addEventListener('click', parseRecentFilings);
 scraperToggleBtn.addEventListener('click', toggleScraper);
+loadFilingsBtn.addEventListener('click', loadStoredFilings);
 
 checkHealth();
 checkScraperStatus().then(() => {

@@ -27,6 +27,16 @@ def parse_recent_filings():
     return jsonify([m.model_dump(mode='json') for m in models])
 
 
+@filings_bp.route('/filings', methods=['GET'])
+@handle_exceptions
+def get_stored_filings():
+    from backend.utils.mongo import get_all_filings
+    filings = get_all_filings()
+    for f in filings:
+        f.pop('_id', None)
+    return jsonify(filings)
+
+
 @filings_bp.route('/filings/start', methods=['POST'])
 def start_scraping():
     return jsonify(scraper_loop.start())
