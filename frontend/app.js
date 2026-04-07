@@ -112,7 +112,7 @@ function renderFilings(filings) {
         </thead>
         <tbody>
             ${filings.map(f => {
-                const txns = f.primary_document.non_derivative_transactions;
+                const txns = f.primary_document.non_derivative_transactions.filter(t => t.transaction_code === 'P' || t.transaction_code === 'S');
                 const txnSummary = txns.map(t => {
                     const action = t.transaction_aquired_disposed_code === 'A' ? 'Buy' : 'Sell';
                     return `${action} ${Number(t.transaction_shares).toLocaleString()} @ $${Number(t.transaction_price_per_share).toFixed(2)}`;

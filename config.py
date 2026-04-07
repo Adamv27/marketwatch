@@ -10,7 +10,7 @@ class Config(BaseModel):
     USE_LOCAL_DATA: bool = False
     SAVE_FILINGS_TO_LOCAL: bool = False
 
-    FILINGS_TTL: timedelta = timedelta(minutes=5)
+    FILINGS_TTL: timedelta = timedelta(days=30)
 
 
 config = Config()
