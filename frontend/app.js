@@ -87,6 +87,107 @@ function updateScraperStatus(data) {
     scraperStatusEl.textContent = parts.join(' | ');
 }
 
+function renderFootnotes(footnoteIds, footnotes) {
+    if (!footnoteIds || footnoteIds.length === 0) return '';
+    const notes = footnoteIds
+        .filter(id => footnotes[id])
+        .map(id => `<span class="txn-footnote"><span class="footnote-id">${id}:</span> ${footnotes[id]}</span>`);
+    if (notes.length === 0) return '';
+    return `<div class="txn-footnotes">${notes.join('')}</div>`;
+}
+
+function formatTransaction(t, footnotes) {
+    const action = t.transaction_aquired_disposed_code === 'A' ? 'Acquired' : 'Disposed';
+    const parts = [
+        `<span class="detail-label">Security:</span> ${t.security_title}`,
+        `<span class="detail-label">Date:</span> ${t.transaction_date}`,
+        `<span class="detail-label">Action:</span> ${action}`,
+        `<span class="detail-label">Shares:</span> ${Number(t.transaction_shares).toLocaleString()}`,
+        `<span class="detail-label">Price:</span> $${Number(t.transaction_price_per_share).toFixed(2)}`,
+        `<span class="detail-label">Shares After:</span> ${Number(t.shares_owned_following_transaction).toLocaleString()}`,
+        `<span class="detail-label">Ownership:</span> ${t.ownership_nature}`,
+    ];
+    if (t.is_equity_swap) parts.push(`<span class="detail-label">Equity Swap:</span> Yes`);
+    return parts.join('<br>') + renderFootnotes(t.footnote_ids, footnotes);
+}
+
+function formatDerivativeTransaction(t, footnotes) {
+    const action = t.transaction_aquired_disposed_code === 'A' ? 'Acquired' : 'Disposed';
+    const parts = [
+        `<span class="detail-label">Security:</span> ${t.security_title}`,
+        `<span class="detail-label">Date:</span> ${t.transaction_date}`,
+        `<span class="detail-label">Action:</span> ${action}`,
+        `<span class="detail-label">Shares:</span> ${Number(t.transaction_shares).toLocaleString()}`,
+        `<span class="detail-label">Price:</span> $${Number(t.transaction_price_per_share).toFixed(2)}`,
+        `<span class="detail-label">Exercise Price:</span> $${Number(t.conversion_or_exercise_price).toFixed(2)}`,
+        `<span class="detail-label">Expiration:</span> ${t.expiration_date}`,
+        `<span class="detail-label">Underlying:</span> ${t.underlying_security_title} (${Number(t.underlying_security_shares).toLocaleString()} shares)`,
+        `<span class="detail-label">Shares After:</span> ${Number(t.shares_owned_following_transaction).toLocaleString()}`,
+        `<span class="detail-label">Ownership:</span> ${t.ownership_nature}`,
+    ];
+    if (t.is_equity_swap) parts.push(`<span class="detail-label">Equity Swap:</span> Yes`);
+    return parts.join('<br>') + renderFootnotes(t.footnote_ids, footnotes);
+}
+
+function renderFilingDetail(f) {
+    const doc = f.primary_document;
+    const sections = [];
+
+    // Company & Owner
+    sections.push(`
+        <div class="detail-section">
+            <div class="detail-columns">
+                <div class="detail-column">
+                    <h4>Company</h4>
+                    <p>${f.company.company_conformed_name}</p>
+                    <p><span class="detail-label">CIK:</span> ${f.company.cik}</p>
+                    ${f.company.standard_industrial_classification ? `<p><span class="detail-label">SIC:</span> ${f.company.standard_industrial_classification}</p>` : ''}
+                </div>
+                <div class="detail-column">
+                    <h4>Owner</h4>
+                    <p>${f.owner.company_conformed_name}</p>
+                    <p><span class="detail-label">CIK:</span> ${f.owner.cik}</p>
+                    <p><span class="detail-label">Relationship:</span> ${doc.owner_relationship}</p>
+                </div>
+            </div>
+        </div>
+    `);
+
+    // Non-derivative transactions
+    const ndTxns = doc.non_derivative_transactions.filter(t => t.transaction_code === 'P' || t.transaction_code === 'S');
+    if (ndTxns.length > 0) {
+        sections.push(`
+            <div class="detail-section">
+                <h4>Transactions</h4>
+                <div class="detail-transactions">
+                    ${ndTxns.map(t => `<div class="detail-transaction">${formatTransaction(t, doc.footnotes)}</div>`).join('')}
+                </div>
+            </div>
+        `);
+    }
+
+    // Derivative transactions
+    if (doc.derivative_transactions.length > 0) {
+        sections.push(`
+            <div class="detail-section">
+                <h4>Derivative Transactions</h4>
+                <div class="detail-transactions">
+                    ${doc.derivative_transactions.map(t => `<div class="detail-transaction">${formatDerivativeTransaction(t, doc.footnotes)}</div>`).join('')}
+                </div>
+            </div>
+        `);
+    }
+
+    // Filing link
+    sections.push(`
+        <div class="detail-section">
+            <a href="${doc.data_url}" target="_blank" class="filing-link">View Original Filing</a>
+        </div>
+    `);
+
+    return sections.join('');
+}
+
 function renderFilings(filings) {
     if (filings.length === 0) {
         filingsContainer.innerHTML = '<p>No filings found.</p>';
@@ -95,42 +196,59 @@ function renderFilings(filings) {
 
     const count = document.createElement('p');
     count.className = 'filings-count';
-    count.textContent = `${filings.length} filings parsed`;
+    count.textContent = `${filings.length} filings`;
     filingsContainer.appendChild(count);
 
     const table = document.createElement('table');
     table.innerHTML = `
         <thead>
             <tr>
+                <th></th>
                 <th>Company</th>
                 <th>Ticker</th>
                 <th>Owner</th>
                 <th>Relationship</th>
                 <th>Transactions</th>
                 <th>Accepted</th>
-                <th>Filing</th>
             </tr>
         </thead>
         <tbody>
-            ${filings.map(f => {
+            ${filings.map((f, i) => {
                 const txns = f.primary_document.non_derivative_transactions.filter(t => t.transaction_code === 'P' || t.transaction_code === 'S');
                 const txnSummary = txns.map(t => {
                     const action = t.transaction_aquired_disposed_code === 'A' ? 'Buy' : 'Sell';
                     return `${action} ${Number(t.transaction_shares).toLocaleString()} @ $${Number(t.transaction_price_per_share).toFixed(2)}`;
                 }).join('<br>');
                 return `
-                <tr>
+                <tr class="filing-row" data-index="${i}">
+                    <td class="expand-toggle">&#9654;</td>
                     <td>${f.company.company_conformed_name}</td>
                     <td>${f.primary_document.trading_symbol}</td>
                     <td>${f.owner.company_conformed_name}</td>
                     <td>${f.primary_document.owner_relationship}</td>
                     <td>${txnSummary || '-'}</td>
                     <td>${new Date(f.accepted_date).toLocaleString('en-US', { timeZone: 'America/New_York' })}</td>
-                    <td><a href="${f.primary_document.data_url}" target="_blank">View</a></td>
+                </tr>
+                <tr class="filing-detail" data-index="${i}">
+                    <td colspan="7">
+                        <div class="detail-content">${renderFilingDetail(f)}</div>
+                    </td>
                 </tr>`;
             }).join('')}
         </tbody>
     `;
+
+    table.querySelectorAll('.filing-row').forEach(row => {
+        row.addEventListener('click', () => {
+            const idx = row.dataset.index;
+            const detail = table.querySelector(`.filing-detail[data-index="${idx}"]`);
+            const toggle = row.querySelector('.expand-toggle');
+            const isOpen = detail.classList.toggle('open');
+            row.classList.toggle('expanded', isOpen);
+            toggle.innerHTML = isOpen ? '&#9660;' : '&#9654;';
+        });
+    });
+
     filingsContainer.appendChild(table);
 }
 

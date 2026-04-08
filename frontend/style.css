@@ -127,6 +127,117 @@ td a {
     color: #5b9bd5;
 }
 
+.filing-row {
+    cursor: pointer;
+}
+
+.filing-row:hover {
+    background: #1a1a1a;
+}
+
+.filing-row.expanded {
+    background: #1a1a1a;
+    border-bottom: none;
+}
+
+.filing-row.expanded td {
+    border-bottom: none;
+}
+
+.expand-toggle {
+    width: 1.5rem;
+    text-align: center;
+    color: #666;
+    font-size: 0.75rem;
+    user-select: none;
+}
+
+.filing-detail {
+    display: none;
+}
+
+.filing-detail.open {
+    display: table-row;
+}
+
+.filing-detail td {
+    padding: 0;
+    background: #141414;
+    border-bottom: 1px solid #2a2a2a;
+}
+
+.detail-content {
+    padding: 1rem 1.5rem;
+}
+
+.detail-section {
+    margin-bottom: 1rem;
+}
+
+.detail-section:last-child {
+    margin-bottom: 0;
+}
+
+.detail-section h4 {
+    color: #5b9bd5;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.5rem;
+}
+
+.detail-columns {
+    display: flex;
+    gap: 3rem;
+}
+
+.detail-column p {
+    margin-bottom: 0.2rem;
+    font-size: 0.9rem;
+}
+
+.detail-label {
+    color: #888;
+}
+
+.detail-transactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.detail-transaction {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 4px;
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.txn-footnotes {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #2a2a2a;
+}
+
+.txn-footnote {
+    display: block;
+    font-size: 0.8rem;
+    color: #999;
+    line-height: 1.5;
+    margin-bottom: 0.2rem;
+}
+
+.footnote-id {
+    color: #5b9bd5;
+}
+
+.filing-link {
+    color: #5b9bd5;
+    font-size: 0.9rem;
+}
+
 .filings-count {
     color: #aaa;
     margin-top: 1rem;
