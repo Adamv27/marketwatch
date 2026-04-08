@@ -125,7 +125,7 @@ function renderFilings(filings) {
                     <td>${f.owner.company_conformed_name}</td>
                     <td>${f.primary_document.owner_relationship}</td>
                     <td>${txnSummary || '-'}</td>
-                    <td>${new Date(f.accepted_date).toLocaleString()}</td>
+                    <td>${new Date(f.accepted_date).toLocaleString('en-US', { timeZone: 'America/New_York' })}</td>
                     <td><a href="${f.primary_document.data_url}" target="_blank">View</a></td>
                 </tr>`;
             }).join('')}
