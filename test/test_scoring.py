@@ -95,8 +95,8 @@ def test_single_insider_cluster():
     f = make_filing_dict(role="ceo")
     result = calculate_cluster_score(f, peer_filings=[f])
     assert result['aligned_insiders'] == 1
-    # Single insider has no cluster velocity, but score still reflects breadth × quality
-    assert result['velocity'] == 0.0
+    # Single insider gets neutral velocity (1.0), score = breadth × quality
+    assert result['velocity'] == 1.0
     assert result['score'] == round((1 / 5) * (0.95 / 0.95), 3)  # 0.2
 
 
@@ -218,15 +218,15 @@ def test_cluster_volume_weight():
 
 # calculate_cluster_velocity
 
-def test_velocity_single_insider_is_zero():
+def test_velocity_single_insider_is_neutral():
     now = datetime(2026, 4, 8)
     insiders = [{'transaction_date': now}]
-    assert calculate_cluster_velocity(insiders, now) == 0.0
+    assert calculate_cluster_velocity(insiders, now) == 1.0
 
 
-def test_velocity_empty_is_zero():
+def test_velocity_empty_is_neutral():
     now = datetime(2026, 4, 8)
-    assert calculate_cluster_velocity([], now) == 0.0
+    assert calculate_cluster_velocity([], now) == 1.0
 
 
 def test_velocity_all_recent_is_high():

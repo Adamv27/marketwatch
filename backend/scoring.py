@@ -157,10 +157,10 @@ def calculate_cluster_velocity(aligned_insiders: list[dict], now: datetime) -> f
     Uses exponential decay over the TTL window so trades in the last few days
     count far more than trades from weeks ago.  Returns 0-1 where 1 means every
     aligned trade landed right now and values near 0 mean they are spread across
-    the full window.  A single insider has no cluster velocity (returns 0).
+    the full window.  A single insider returns 1.0 (neutral).
     """
     if not aligned_insiders or len(aligned_insiders) <= 1:
-        return 0.0
+        return 1.0
 
     decay = DECAY_BOUNDARY_WEIGHT / config.SCORING_WINDOW
 
@@ -254,8 +254,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
     quality = max(weighted_sum / max_ownership_score(), 0.0)
     # Are aligned trades accelerating? Only applies when there's a cluster (2+)
     velocity = calculate_cluster_velocity(aligned, datetime.now())
-    base = breadth * quality
-    score = round(min(base * velocity, 1.0), 3) if velocity > 0.0 else round(min(base, 1.0), 3)
+    score = round(min(breadth * quality * velocity, 1.0), 3)
 
     return {
         'score': score,
