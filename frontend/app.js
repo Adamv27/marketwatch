@@ -248,7 +248,24 @@ function renderScoreContent(container, scores) {
         </tr>`;
     }).join('');
 
+    const cv = scores.conviction;
+
     container.innerHTML = `
+        <div class="score-summary">
+            <div class="score-main">
+                <span class="score-value">${cv.score.toFixed(3)}</span>
+                <span class="score-label">Conviction Score</span>
+            </div>
+            <div class="score-components">
+                <div><span class="detail-label">Dollar Volume:</span> $${Number(cv.dollar_volume).toLocaleString()}</div>
+                <div><span class="detail-label">Prior Position:</span> $${Number(cv.prior_position_value).toLocaleString()}</div>
+                <div><span class="detail-label">Ratio:</span> ${cv.ratio != null ? cv.ratio.toFixed(4) : 'N/A'}</div>
+                <div><span class="detail-label">Ownership:</span> ${cv.ownership_score.toFixed(2)}</div>
+                <div><span class="detail-label">Shares Before:</span> ${Number(cv.shares_before).toLocaleString()}</div>
+                <div><span class="detail-label">Shares After:</span> ${Number(cv.shares_after).toLocaleString()}</div>
+                <div><span class="detail-label">VWAP:</span> $${Number(cv.vwap).toLocaleString()}</div>
+            </div>
+        </div>
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${c.score.toFixed(3)}</span>

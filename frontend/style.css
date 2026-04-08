@@ -369,6 +369,8 @@ td a {
     gap: 2rem;
     align-items: flex-start;
     margin-bottom: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #222;
 }
 
 .score-main {

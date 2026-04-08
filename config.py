@@ -18,6 +18,7 @@ class Config(BaseModel):
 
     CLUSTER_CAP: int = 3
     SCORING_WINDOW: int = 30
+    CONVICTION_DECAY: float = 3.0
 
     OWNERSHIP_SCORES: dict[str, float] = {
         'ceo': 0.95,

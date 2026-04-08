@@ -2,10 +2,10 @@ from datetime import datetime, timedelta
 from backend.models import (
     FilingData, OwnerData, CompanyData, PrimaryDocument, NonDerivativeTransaction,
 )
-from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, score_filing
+from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, calculate_conviction_score, score_filing
 
 
-def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0, transaction_date: str | None = None) -> NonDerivativeTransaction:
+def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0, transaction_date: str | None = None, shares_owned_following: float = 5000) -> NonDerivativeTransaction:
     if transaction_date is None:
         transaction_date = datetime.now().strftime('%Y-%m-%d')
     return NonDerivativeTransaction(
@@ -16,7 +16,7 @@ def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0,
         transaction_shares=shares,
         transaction_price_per_share=price,
         transaction_aquired_disposed_code="A",
-        shares_owned_following_transaction=5000,
+        shares_owned_following_transaction=shares_owned_following,
         ownership_nature="D",
         footnote_ids=[],
     )
@@ -296,3 +296,103 @@ def test_score_filing_wraps_cluster():
     assert 'cluster' in result
     assert result['cluster']['aligned_insiders'] == 1
     assert 'velocity' in result['cluster']
+
+
+# calculate_conviction_score
+
+def test_conviction_basic_purchase():
+    # 1000 shares at $50, 5000 after → prior = 4000, ratio = 50k/200k = 0.25
+    # director ownership_score = 0.40, effective_ratio = 0.25 * 1.40 = 0.35
+    f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=50.0, shares_owned_following=5000)])
+    result = calculate_conviction_score(f)
+    assert result['shares_before'] == 4000.0
+    assert result['dollar_volume'] == 50_000.0
+    assert result['prior_position_value'] == 200_000.0
+    assert result['ratio'] == 0.25
+    assert result['ownership_score'] == 0.40
+    assert 0.5 < result['score'] < 0.7
+
+
+def test_conviction_basic_sale():
+    # Sell 1000 shares at $50, 4000 remaining → prior = 5000, ratio = 50k/250k = 0.2
+    # director ownership_score = 0.40, effective_ratio = 0.2 * 1.40 = 0.28
+    f = make_filing_dict(transactions=[make_transaction("S", shares=1000, price=50.0, shares_owned_following=4000)])
+    result = calculate_conviction_score(f)
+    assert result['shares_before'] == 5000.0
+    assert result['dollar_volume'] == 50_000.0
+    assert result['prior_position_value'] == 250_000.0
+    assert result['ratio'] == 0.2
+    assert 0.4 < result['score'] < 0.6
+
+
+def test_conviction_first_time_buyer():
+    # Buy 1000 shares, own 1000 after → prior = 0 → max conviction
+    f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=50.0, shares_owned_following=1000)])
+    result = calculate_conviction_score(f)
+    assert result['shares_before'] == 0.0
+    assert result['score'] == 1.0
+
+
+def test_conviction_complete_liquidation():
+    # Sell 5000 shares, own 0 after → prior = 5000, ratio = 1.0
+    f = make_filing_dict(transactions=[make_transaction("S", shares=5000, price=50.0, shares_owned_following=0)])
+    result = calculate_conviction_score(f)
+    assert result['shares_before'] == 5000.0
+    assert result['ratio'] == 1.0
+    assert result['score'] > 0.9
+
+
+def test_conviction_no_direction():
+    f = make_filing_dict(transactions=[make_transaction("M")])
+    result = calculate_conviction_score(f)
+    assert result['score'] == 0.0
+
+
+def test_conviction_zero_price():
+    f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=0.0)])
+    result = calculate_conviction_score(f)
+    assert result['score'] == 0.0
+
+
+def test_conviction_multiple_transactions():
+    # Two buys at different prices: 500@$40 then 500@$60 → VWAP = $50k/$1000 = $50
+    # shares_owned_following on last txn = 6000 → prior = 6000 - 1000 = 5000
+    txns = [
+        make_transaction("P", shares=500, price=40.0, shares_owned_following=5500),
+        make_transaction("P", shares=500, price=60.0, shares_owned_following=6000),
+    ]
+    f = make_filing_dict(transactions=txns)
+    result = calculate_conviction_score(f)
+    assert result['vwap'] == 50.0
+    assert result['shares_after'] == 6000.0
+    assert result['shares_before'] == 5000.0
+    assert result['dollar_volume'] == 50_000.0
+
+
+def test_conviction_large_position_low_score():
+    # Tiny trade: 100 shares at $10 on a 100,000-share position
+    f = make_filing_dict(transactions=[make_transaction("P", shares=100, price=10.0, shares_owned_following=100_000)])
+    result = calculate_conviction_score(f)
+    # ratio = 1000 / (99900 * 10) = 0.001 → very low score
+    assert result['score'] < 0.01
+
+
+def test_conviction_returns_supporting_data():
+    f = make_filing_dict(transactions=[make_transaction("P")])
+    result = calculate_conviction_score(f)
+    expected_keys = {'score', 'dollar_volume', 'prior_position_value', 'ratio', 'ownership_score', 'shares_before', 'shares_after', 'vwap'}
+    assert set(result.keys()) == expected_keys
+
+
+def test_conviction_ceo_scores_higher_than_director():
+    txn = [make_transaction("P", shares=1000, price=50.0, shares_owned_following=5000)]
+    ceo = make_filing_dict(role="ceo", transactions=txn)
+    director = make_filing_dict(role="director", transactions=txn)
+    assert calculate_conviction_score(ceo)['score'] > calculate_conviction_score(director)['score']
+
+
+def test_score_filing_includes_conviction():
+    f = make_filing_dict(role="ceo", transactions=[make_transaction("P")])
+    result = score_filing(f, peer_filings=[f])
+    assert 'conviction' in result
+    assert result['conviction']['score'] > 0

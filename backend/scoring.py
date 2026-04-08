@@ -136,6 +136,73 @@ def determine_direction(filing: dict) -> str | None:
     return 'P' if volume['P'] > volume['S'] else 'S'
 
 
+def calculate_conviction_score(filing: dict) -> dict:
+    zero = {
+        'score': 0.0,
+        'dollar_volume': 0.0,
+        'prior_position_value': 0.0,
+        'ratio': 0.0,
+        'shares_before': 0.0,
+        'shares_after': 0.0,
+        'vwap': 0.0,
+    }
+
+    direction = determine_direction(filing)
+    if direction is None:
+        return zero
+
+    txns = [
+        t for t in filing['primary_document']['non_derivative_transactions']
+        if t['transaction_code'] in ('P', 'S')
+    ]
+    if not txns:
+        return zero
+
+    # Dominant-direction transactions for dollar volume and VWAP
+    dir_txns = [t for t in txns if t['transaction_code'] == direction]
+    dollar_volume = sum(t['transaction_shares'] * t['transaction_price_per_share'] for t in dir_txns)
+    dir_shares = sum(t['transaction_shares'] for t in dir_txns)
+
+    if dir_shares == 0 or dollar_volume == 0:
+        return zero
+
+    # Volume Weighted Average Price - the average price paid per share across all transactions in the filing, weighted by how many shares were traded at each price
+    vwap = dollar_volume / dir_shares
+
+    # Last P/S transaction has the final shares_owned_following_transaction
+    shares_after = txns[-1]['shares_owned_following_transaction']
+
+    # Net share change across ALL P/S transactions in the filing
+    purchased = sum(t['transaction_shares'] for t in txns if t['transaction_code'] == 'P')
+    sold = sum(t['transaction_shares'] for t in txns if t['transaction_code'] == 'S')
+    net_change = purchased - sold
+    shares_before = max(shares_after - net_change, 0.0)
+
+    prior_position_value = shares_before * vwap
+
+    role = filing['primary_document']['owner_relationship']
+    ownership_score = calculate_ownership_score(role)
+
+    if prior_position_value <= 0:
+        ratio = float('inf')
+        score = 1.0
+    else:
+        ratio = dollar_volume / prior_position_value
+        effective_ratio = ratio * (1 + ownership_score)
+        score = round(1 - math.exp(-config.CONVICTION_DECAY * effective_ratio), 3)
+
+    return {
+        'score': score,
+        'dollar_volume': round(dollar_volume, 2),
+        'prior_position_value': round(prior_position_value, 2),
+        'ratio': round(ratio, 4) if ratio != float('inf') else None,
+        'ownership_score': ownership_score,
+        'shares_before': round(shares_before, 2),
+        'shares_after': round(shares_after, 2),
+        'vwap': round(vwap, 4),
+    }
+
+
 def _earliest_transaction_date(filing: dict) -> datetime | None:
     dates = []
     for t in filing['primary_document']['non_derivative_transactions']:
@@ -270,4 +337,5 @@ def score_filing(filing: dict, peer_filings: list[dict] | None = None) -> dict:
     return {
         'direction': determine_direction(filing),
         'cluster': calculate_cluster_score(filing, peer_filings),
+        'conviction': calculate_conviction_score(filing),
     }
