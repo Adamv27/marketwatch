@@ -1,7 +1,6 @@
 const API_URL = 'http://localhost:5000';
 
 const statusEl = document.getElementById('status');
-const parseBtn = document.getElementById('parse-filings-btn');
 const scraperToggleBtn = document.getElementById('scraper-toggle-btn');
 const loadFilingsBtn = document.getElementById('load-filings-btn');
 const scraperStatusEl = document.getElementById('scraper-status');
@@ -29,23 +28,6 @@ async function checkHealth() {
     } catch {
         statusEl.textContent = 'Backend: unreachable';
         statusEl.className = 'disconnected';
-    }
-}
-
-async function parseRecentFilings() {
-    parseBtn.disabled = true;
-    parseBtn.textContent = 'Parsing...';
-
-    try {
-        const response = await fetch(`${API_URL}/filings/parse`, { method: 'POST' });
-        const filings = await response.json();
-        filingsContainer.innerHTML = '';
-        renderFilings(filings);
-    } catch (err) {
-        filingsContainer.innerHTML = `<p class="error">Failed to parse filings: ${err.message}</p>`;
-    } finally {
-        parseBtn.disabled = false;
-        parseBtn.textContent = 'Parse Recent Filings';
     }
 }
 
@@ -160,7 +142,6 @@ async function loadStoredFilings() {
     }
 }
 
-parseBtn.addEventListener('click', parseRecentFilings);
 scraperToggleBtn.addEventListener('click', toggleScraper);
 loadFilingsBtn.addEventListener('click', loadStoredFilings);
 
