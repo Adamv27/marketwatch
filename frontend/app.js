@@ -9,6 +9,12 @@ let scraperActive = false;
 let statusPollInterval = null;
 let filingsRefreshInterval = null;
 let currentPage = 'system';
+let allFilings = [];
+
+const tickerFilter = document.getElementById('ticker-filter');
+tickerFilter.addEventListener('input', () => {
+    renderFilteredFilings();
+});
 
 // Navigation
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -252,12 +258,20 @@ function renderFilings(filings) {
     filingsContainer.appendChild(table);
 }
 
+function renderFilteredFilings() {
+    const query = tickerFilter.value.trim().toUpperCase();
+    const filtered = query
+        ? allFilings.filter(f => f.primary_document.trading_symbol.toUpperCase().includes(query))
+        : allFilings;
+    filingsContainer.innerHTML = '';
+    renderFilings(filtered);
+}
+
 async function loadStoredFilings() {
     try {
         const response = await fetch(`${API_URL}/filings`);
-        const filings = await response.json();
-        filingsContainer.innerHTML = '';
-        renderFilings(filings);
+        allFilings = await response.json();
+        renderFilteredFilings();
     } catch (err) {
         filingsContainer.innerHTML = `<p class="error">Failed to load filings: ${err.message}</p>`;
     }

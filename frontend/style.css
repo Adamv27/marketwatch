@@ -86,6 +86,29 @@ nav {
     margin-bottom: 1rem;
 }
 
+#filings-filter {
+    margin-bottom: 1rem;
+}
+
+#ticker-filter {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    color: #e0e0e0;
+    padding: 0.4rem 0.8rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    width: 200px;
+}
+
+#ticker-filter::placeholder {
+    color: #666;
+}
+
+#ticker-filter:focus {
+    outline: none;
+    border-color: #5b9bd5;
+}
+
 button {
     background: #1a3a5c;
     color: #e0e0e0;
