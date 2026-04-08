@@ -103,6 +103,7 @@ function formatTransaction(t) {
     const parts = [
         `<span class="detail-label">Security:</span> ${t.security_title}`,
         `<span class="detail-label">Date:</span> ${t.transaction_date}`,
+        `<span class="detail-label">Code:</span> ${t.transaction_code}`,
         `<span class="detail-label">Action:</span> ${action}`,
         `<span class="detail-label">Shares:</span> ${Number(t.transaction_shares).toLocaleString()}`,
         `<span class="detail-label">Price:</span> $${Number(t.transaction_price_per_share).toFixed(2)}`,
@@ -118,6 +119,7 @@ function formatDerivativeTransaction(t) {
     const parts = [
         `<span class="detail-label">Security:</span> ${t.security_title}`,
         `<span class="detail-label">Date:</span> ${t.transaction_date}`,
+        `<span class="detail-label">Code:</span> ${t.transaction_code}`,
         `<span class="detail-label">Action:</span> ${action}`,
         `<span class="detail-label">Shares:</span> ${Number(t.transaction_shares).toLocaleString()}`,
         `<span class="detail-label">Price:</span> $${Number(t.transaction_price_per_share).toFixed(2)}`,
