@@ -9,7 +9,7 @@ class Config(BaseModel):
     USE_LOCAL_DATA: bool = False
     SAVE_FILINGS_TO_LOCAL: bool = False
 
-    FILINGS_TTL: timedelta = timedelta(days=30)
+    FILINGS_TTL: timedelta = timedelta(days=90)
 
     ALLOWED_TRANSACTION_CODES: set[str] = {'P', 'S'}
     FILTER_10B5_1: bool = True
