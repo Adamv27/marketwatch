@@ -11,6 +11,7 @@ let filingsRefreshInterval = null;
 let currentPage = 'system';
 let allFilings = [];
 let expandedFilings = new Set();
+let scoredFilings = new Set();
 
 const tickerFilter = document.getElementById('ticker-filter');
 tickerFilter.addEventListener('input', () => {
@@ -195,10 +196,12 @@ function renderFilingDetail(f) {
     }
 
     // Score button
+    const filingKey = doc.data_url;
+    const scoreOpen = scoredFilings.has(filingKey);
     sections.push(`
         <div class="detail-section">
-            <button class="score-btn" onclick="toggleScoreDetail(this, ${JSON.stringify(f.scores).replace(/"/g, '&quot;')})">Show Score</button>
-            <div class="score-detail" style="display:none;"></div>
+            <button class="score-btn" data-filing-key="${filingKey}" onclick="toggleScoreDetail(this, ${JSON.stringify(f.scores).replace(/"/g, '&quot;')})">${scoreOpen ? 'Hide Score' : 'Show Score'}</button>
+            <div class="score-detail" style="display:${scoreOpen ? 'block' : 'none'};"></div>
         </div>
     `);
 
@@ -214,21 +217,26 @@ function renderFilingDetail(f) {
 
 function toggleScoreDetail(btn, scores) {
     const container = btn.nextElementSibling;
+    const key = btn.dataset.filingKey;
     const isOpen = container.style.display !== 'none';
     if (isOpen) {
         container.style.display = 'none';
         btn.textContent = 'Show Score';
+        scoredFilings.delete(key);
         return;
     }
     container.style.display = 'block';
     btn.textContent = 'Hide Score';
+    scoredFilings.add(key);
+    renderScoreContent(container, scores);
+}
 
+function renderScoreContent(container, scores) {
     const c = scores.cluster;
     const dirLabel = scores.direction === 'P' ? 'Buy' : scores.direction === 'S' ? 'Sell' : 'None';
 
     const insiderRows = c.insiders.map(i => {
         const dir = i.direction === 'P' ? 'Buy' : 'Sell';
-        const sign = i.direction === scores.direction ? '+' : '-';
         const signClass = i.direction === scores.direction ? 'aligned' : 'opposed';
         return `<tr class="insider-${signClass}">
             <td>${i.name}</td>
@@ -330,6 +338,17 @@ function renderFilings(filings) {
                 expandedFilings.delete(key);
             }
         });
+    });
+
+    // Restore score detail content for panels that were open before refresh
+    table.querySelectorAll('.score-btn').forEach(btn => {
+        if (scoredFilings.has(btn.dataset.filingKey)) {
+            const key = btn.dataset.filingKey;
+            const filing = filings.find(f => f.primary_document.data_url === key);
+            if (filing) {
+                renderScoreContent(btn.nextElementSibling, filing.scores);
+            }
+        }
     });
 
     filingsContainer.appendChild(table);

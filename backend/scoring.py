@@ -269,13 +269,14 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
     breadth = max(min(net_count / config.CLUSTER_CAP, 1.0), 0.0)
     # How senior are the insiders weighted by how much they traded, normalized against CEO max
     quality = max(weighted_sum / MAX_OWNERSHIP_SCORE, 0.0)
-    # Are aligned trades accelerating? Recent clusters score higher than spread-out ones
+    # Are aligned trades accelerating? Only applies when there's a cluster (2+)
     now = _earliest_transaction_date(filing)
     if now is None:
         accepted = filing['accepted_date']
         now = datetime.fromisoformat(accepted) if isinstance(accepted, str) else accepted
     velocity = calculate_cluster_velocity(aligned, now)
-    score = round(min(breadth * quality * velocity, 1.0), 3)
+    base = breadth * quality
+    score = round(min(base * velocity, 1.0), 3) if velocity > 0.0 else round(min(base, 1.0), 3)
 
     return {
         'score': score,
