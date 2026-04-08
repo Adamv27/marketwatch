@@ -1,14 +1,14 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from backend.models import (
     FilingData, OwnerData, CompanyData, PrimaryDocument, NonDerivativeTransaction,
 )
-from backend.scoring import determine_direction, calculate_cluster_score, score_filing
+from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, score_filing
 
 
-def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0) -> NonDerivativeTransaction:
+def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0, transaction_date: str = "2026-04-01") -> NonDerivativeTransaction:
     return NonDerivativeTransaction(
         security_title="Common Stock",
-        transaction_date="2026-04-01",
+        transaction_date=transaction_date,
         transaction_code=code,
         is_equity_swap=False,
         transaction_shares=shares,
@@ -26,6 +26,7 @@ def make_filing_dict(
     role: str = "director",
     ticker: str = "TEST",
     transactions: list[NonDerivativeTransaction] | None = None,
+    accepted_date: datetime = datetime(2026, 4, 1),
 ) -> dict:
     filing = FilingData(
         owner=OwnerData(company_conformed_name=name, cik=cik, organization_name=""),
@@ -39,7 +40,7 @@ def make_filing_dict(
             has_direct_equivalent_control=False,
             data_url="https://example.com/filing",
         ),
-        accepted_date=datetime(2026, 4, 1),
+        accepted_date=accepted_date,
     )
     return filing.model_dump()
 
@@ -92,8 +93,9 @@ def test_single_insider_cluster():
     f = make_filing_dict(role="ceo")
     result = calculate_cluster_score(f, peer_filings=[f])
     assert result['aligned_insiders'] == 1
-    # Only insider, so volume fraction = 1.0, quality = 0.95/0.95 = 1.0, breadth = 1/5
-    assert result['score'] == round((1 / 5) * (0.95 / 0.95), 3)  # 0.2
+    # Single insider has no cluster velocity, so score is 0
+    assert result['velocity'] == 0.0
+    assert result['score'] == 0.0
 
 
 def test_cluster_multiple_distinct_insiders():
@@ -211,6 +213,77 @@ def test_cluster_volume_weight():
     assert result['insiders'][1]['volume'] == 100000.0
 
 
+# calculate_cluster_velocity
+
+def test_velocity_single_insider_is_zero():
+    now = datetime(2026, 4, 8)
+    insiders = [{'transaction_date': now}]
+    assert calculate_cluster_velocity(insiders, now) == 0.0
+
+
+def test_velocity_empty_is_zero():
+    now = datetime(2026, 4, 8)
+    assert calculate_cluster_velocity([], now) == 0.0
+
+
+def test_velocity_all_recent_is_high():
+    now = datetime(2026, 4, 8)
+    insiders = [
+        {'transaction_date': now},
+        {'transaction_date': now - timedelta(days=1)},
+        {'transaction_date': now - timedelta(days=2)},
+    ]
+    assert calculate_cluster_velocity(insiders, now) > 0.8
+
+
+def test_velocity_spread_out_is_lower():
+    now = datetime(2026, 4, 8)
+    recent = [
+        {'transaction_date': now},
+        {'transaction_date': now - timedelta(days=1)},
+        {'transaction_date': now - timedelta(days=2)},
+    ]
+    spread = [
+        {'transaction_date': now},
+        {'transaction_date': now - timedelta(days=10)},
+        {'transaction_date': now - timedelta(days=25)},
+    ]
+    assert calculate_cluster_velocity(recent, now) > calculate_cluster_velocity(spread, now)
+
+
+def test_velocity_old_trades_contribute_little():
+    now = datetime(2026, 4, 8)
+    insiders = [
+        {'transaction_date': now},
+        {'transaction_date': now - timedelta(days=29)},
+    ]
+    # The 29-day-old trade should contribute ~5%, so velocity ≈ 0.525
+    velocity = calculate_cluster_velocity(insiders, now)
+    assert 0.4 < velocity < 0.7
+
+
+def test_velocity_boosts_cluster_score():
+    now = datetime(2026, 4, 8)
+    recent_filings = [
+        make_filing_dict(
+            cik=f"r{i}", role="director",
+            transactions=[make_transaction(transaction_date=(now - timedelta(days=i)).strftime('%Y-%m-%d'))],
+        )
+        for i in range(3)
+    ]
+    spread_filings = [
+        make_filing_dict(
+            cik=f"s{i}", role="director",
+            transactions=[make_transaction(transaction_date=(now - timedelta(days=i * 10)).strftime('%Y-%m-%d'))],
+        )
+        for i in range(3)
+    ]
+
+    recent_score = calculate_cluster_score(recent_filings[0], peer_filings=recent_filings)['score']
+    spread_score = calculate_cluster_score(spread_filings[0], peer_filings=spread_filings)['score']
+    assert recent_score > spread_score
+
+
 # score_filing
 
 def test_score_filing_wraps_cluster():
@@ -219,3 +292,4 @@ def test_score_filing_wraps_cluster():
     assert result['direction'] == "P"
     assert 'cluster' in result
     assert result['cluster']['aligned_insiders'] == 1
+    assert 'velocity' in result['cluster']

@@ -1,4 +1,5 @@
 import logging
+import math
 import requests
 import finnhub;
 import os;
@@ -151,6 +152,51 @@ def determine_direction(filing: dict) -> str | None:
     return 'P' if volume['P'] > volume['S'] else 'S'
 
 
+def _earliest_transaction_date(filing: dict) -> datetime | None:
+    dates = []
+    for t in filing['primary_document']['non_derivative_transactions']:
+        if t['transaction_code'] in ('P', 'S') and t.get('transaction_date'):
+            try:
+                dates.append(datetime.strptime(t['transaction_date'], '%Y-%m-%d'))
+            except ValueError:
+                continue
+    return min(dates) if dates else None
+
+
+# exp(-3) ≈ 0.05, meaning a trade at the edge of the TTL window
+# contributes only 5% as much as a trade filed today
+DECAY_BOUNDARY_WEIGHT = 3.0
+
+
+def calculate_cluster_velocity(aligned_insiders: list[dict], now: datetime) -> float:
+    """How recently are aligned trades bunched together?
+
+    Uses exponential decay over the TTL window so trades in the last few days
+    count far more than trades from weeks ago.  Returns 0-1 where 1 means every
+    aligned trade landed right now and values near 0 mean they are spread across
+    the full window.  A single insider has no cluster velocity (returns 0).
+    """
+    if not aligned_insiders or len(aligned_insiders) <= 1:
+        return 0.0
+
+    ttl_days = config.FILINGS_TTL.days
+    decay = DECAY_BOUNDARY_WEIGHT / ttl_days
+
+    total = 0.0
+    for insider in aligned_insiders:
+        trade_date = insider.get('transaction_date')
+        if trade_date is None:
+            continue
+        if isinstance(trade_date, str):
+            trade_date = datetime.fromisoformat(trade_date)
+        days_ago = max((now - trade_date).total_seconds() / 86400, 0.0)
+        total += math.exp(-decay * days_ago)
+
+    # Normalize: 1.0 when all trades happen today, lower when spread out
+    max_total = len(aligned_insiders)  # all traded today → exp(0) = 1 each
+    return round(total / max_total, 3)
+
+
 def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None) -> dict:
     ticker = filing['primary_document']['trading_symbol']
     direction = determine_direction(filing)
@@ -180,6 +226,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
             'direction': direction,
             'ownership_score': calculate_ownership_score(own_role),
             'volume': round(own_volume, 2),
+            'transaction_date': _earliest_transaction_date(filing),
         }
     }
 
@@ -199,6 +246,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
             'direction': peer_direction,
             'ownership_score': calculate_ownership_score(role),
             'volume': round(volume, 2),
+            'transaction_date': _earliest_transaction_date(peer),
         }
 
     insiders = list(seen_ciks.values())
@@ -222,13 +270,20 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
     breadth = max(min(net_count / config.CLUSTER_CAP, 1.0), 0.0)
     # How senior are the insiders weighted by how much they traded, normalized against CEO max
     quality = max(weighted_sum / MAX_OWNERSHIP_SCORE, 0.0)
-    score = round(min(breadth * quality, 1.0), 3)
+    # Are aligned trades accelerating? Recent clusters score higher than spread-out ones
+    now = _earliest_transaction_date(filing)
+    if now is None:
+        accepted = filing['accepted_date']
+        now = datetime.fromisoformat(accepted) if isinstance(accepted, str) else accepted
+    velocity = calculate_cluster_velocity(aligned, now)
+    score = round(min(breadth * quality * velocity, 1.0), 3)
 
     return {
         'score': score,
         'aligned_insiders': len(aligned),
         'opposed_insiders': len(opposed),
         'weighted_sum': round(weighted_sum, 3),
+        'velocity': velocity,
         'insiders': insiders,
     }
 
