@@ -67,13 +67,12 @@ def calculate_ownership_score(title:str) -> float:
             return .95
         case 'cfo':
             return .90
-        case 'president' | 'COO':
+        case 'president' | 'coo':
             return .75
         case 'cto':
             return .65
         case 'vp':
             return .50
-        #add case for financial vp
         case 'director':
             return .40
         case 'tenpercentowner':

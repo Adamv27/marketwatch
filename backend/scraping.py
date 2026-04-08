@@ -131,7 +131,9 @@ def normalize_officer_titles(title:str) -> str:
     if 'chief technology officer' in title or 'cto' in title:
         return 'cto'
     if title.startswith('vp') or 'vice president' in title:
-        return title
+        return 'vp'
+    if 'president' in title:
+        return 'president'
     return title
 
 
