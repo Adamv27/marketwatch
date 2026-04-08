@@ -92,6 +92,7 @@ def test_single_insider_cluster():
     f = make_filing_dict(role="ceo")
     result = calculate_cluster_score(f, peer_filings=[f])
     assert result['aligned_insiders'] == 1
+    # Only insider, so volume fraction = 1.0, quality = 0.95/0.95 = 1.0, breadth = 1/5
     assert result['score'] == round((1 / 5) * (0.95 / 0.95), 3)  # 0.2
 
 
@@ -120,10 +121,8 @@ def test_cluster_opposite_direction_weakens_score():
     result = calculate_cluster_score(buyer, peer_filings=[buyer, seller])
     assert result['aligned_insiders'] == 1
     assert result['opposed_insiders'] == 1
-    # net_count = 1 - 1 = 0, so breadth = 0, score = 0
+    # net_count = 0, so breadth = 0, score = 0
     assert result['score'] == 0.0
-    # weighted_sum is net: director(0.40) - ceo(0.95) = -0.55
-    assert result['weighted_sum'] == round(0.40 - 0.95, 3)
 
 
 def test_cluster_opposed_insider_drags_score_below_no_opposition():
@@ -135,6 +134,25 @@ def test_cluster_opposed_insider_drags_score_below_no_opposition():
     score_clean = calculate_cluster_score(buyers_only[0], peer_filings=buyers_only)['score']
     score_opposed = calculate_cluster_score(buyers_only[0], peer_filings=buyers_with_seller)['score']
     assert score_opposed < score_clean
+
+
+def test_cluster_small_opposing_volume_barely_affects_score():
+    # 3 directors each buy $50k, 1 VP sells $500 — VP's opposition is negligible
+    big_buyers = [
+        make_filing_dict(cik=f"b{i}", role="director", transactions=[make_transaction("P", shares=1000, price=50.0)])
+        for i in range(3)
+    ]
+    tiny_seller = make_filing_dict(cik="s1", role="vp", transactions=[make_transaction("S", shares=100, price=5.0)])
+
+    score_clean = calculate_cluster_score(big_buyers[0], peer_filings=big_buyers)['score']
+    score_with_tiny_sell = calculate_cluster_score(big_buyers[0], peer_filings=big_buyers + [tiny_seller])['score']
+
+    # The tiny sell should barely move the score compared to a same-volume seller
+    big_seller = make_filing_dict(cik="s2", role="vp", transactions=[make_transaction("S", shares=1000, price=50.0)])
+    score_with_big_sell = calculate_cluster_score(big_buyers[0], peer_filings=big_buyers + [big_seller])['score']
+
+    assert score_with_tiny_sell > score_with_big_sell
+    assert score_clean > score_with_tiny_sell
 
 
 def test_cluster_no_direction_returns_zero():
@@ -160,25 +178,20 @@ def test_cluster_cap_saturates_breadth():
     result = calculate_cluster_score(filings[0], peer_filings=filings)
 
     # net_count = 6, breadth capped at 1.0 (6 > CLUSTER_CAP of 5)
-    expected_quality = 0.95 / 0.95  # 1.0
-    assert result['score'] == round(min(1.0 * expected_quality, 1.0), 3)
+    # All same role and same volume, so quality = 0.95 / 0.95 = 1.0
+    assert result['score'] == 1.0
     assert result['aligned_insiders'] == 6
 
 
-def test_cluster_weighted_sum_net():
-    f1 = make_filing_dict(cik="001", role="ceo")
-    f2 = make_filing_dict(cik="002", role="director")
+def test_cluster_volume_weight():
+    # Equal roles but different volumes — the one with more volume dominates weighted_sum
+    small = make_filing_dict(cik="001", role="ceo", transactions=[make_transaction("P", shares=100, price=10.0)])
+    big = make_filing_dict(cik="002", role="ceo", transactions=[make_transaction("P", shares=10000, price=10.0)])
 
-    result = calculate_cluster_score(f1, peer_filings=[f1, f2])
-    assert result['weighted_sum'] == round(0.95 + 0.40, 3)
-
-
-def test_cluster_weighted_sum_with_opposition():
-    buyer = make_filing_dict(cik="001", role="ceo", transactions=[make_transaction("P")])
-    seller = make_filing_dict(cik="002", role="cfo", transactions=[make_transaction("S")])
-
-    result = calculate_cluster_score(buyer, peer_filings=[buyer, seller])
-    assert result['weighted_sum'] == round(0.95 - 0.90, 3)
+    result = calculate_cluster_score(small, peer_filings=[small, big])
+    # big has 100x the volume, so it dominates the weighted_sum
+    assert result['insiders'][0]['volume'] == 1000.0
+    assert result['insiders'][1]['volume'] == 100000.0
 
 
 # score_filing

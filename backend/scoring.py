@@ -169,6 +169,11 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
         if cik in seen_ciks:
             continue
         role = peer['primary_document']['owner_relationship']
+        volume = sum(
+            t['transaction_shares'] * t['transaction_price_per_share']
+            for t in peer['primary_document']['non_derivative_transactions']
+            if t['transaction_code'] in ('P', 'S')
+        )
         sign = 1.0 if peer_direction == direction else -1.0
         seen_ciks[cik] = {
             'cik': cik,
@@ -176,7 +181,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
             'role': role,
             'direction': peer_direction,
             'ownership_score': calculate_ownership_score(role),
-            'signed_score': sign * calculate_ownership_score(role),
+            'volume': round(volume, 2),
         }
 
     insiders = list(seen_ciks.values())
@@ -192,14 +197,23 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
             'insiders': insiders,
         }
 
-    # Net ownership weight: aligned insiders add, opposed insiders subtract
-    weighted_sum = sum(i['signed_score'] for i in insiders)
+    # Volume-weighted ownership: each insider's role score scaled by their dollar volume
+    total_volume = sum(i['volume'] for i in insiders)
+    if total_volume == 0:
+        weighted_sum = 0.0
+    else:
+        weighted_sum = sum(
+            (1.0 if i['direction'] == direction else -1.0)
+            * i['ownership_score']
+            * (i['volume'] / total_volume)
+            for i in insiders
+        )
     # How many more insiders agree than disagree with this direction
     net_count = len(aligned) - len(opposed)
     # What fraction of the cap do we reach (0-1), saturates at CLUSTER_CAP
     breadth = max(min(net_count / config.CLUSTER_CAP, 1.0), 0.0)
-    # How senior are the aligned insiders on average, normalized against CEO max
-    quality = max(weighted_sum / (len(aligned) * MAX_OWNERSHIP_SCORE), 0.0)
+    # How senior are the insiders weighted by how much they traded, normalized against CEO max
+    quality = max(weighted_sum / MAX_OWNERSHIP_SCORE, 0.0)
     score = round(min(breadth * quality, 1.0), 3)
 
     return {
