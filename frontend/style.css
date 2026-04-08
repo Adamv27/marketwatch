@@ -238,18 +238,16 @@ td a {
     line-height: 1.6;
 }
 
-.txn-footnotes {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid #2a2a2a;
+.footnote-refs {
+    color: #5b9bd5;
+    font-size: 0.8rem;
 }
 
-.txn-footnote {
-    display: block;
-    font-size: 0.8rem;
+.footnote {
+    font-size: 0.85rem;
     color: #999;
+    margin-bottom: 0.3rem;
     line-height: 1.5;
-    margin-bottom: 0.2rem;
 }
 
 .footnote-id {

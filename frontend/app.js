@@ -93,16 +93,12 @@ function updateScraperStatus(data) {
     scraperStatusEl.textContent = parts.join(' | ');
 }
 
-function renderFootnotes(footnoteIds, footnotes) {
+function renderFootnoteRefs(footnoteIds) {
     if (!footnoteIds || footnoteIds.length === 0) return '';
-    const notes = footnoteIds
-        .filter(id => footnotes[id])
-        .map(id => `<span class="txn-footnote"><span class="footnote-id">${id}:</span> ${footnotes[id]}</span>`);
-    if (notes.length === 0) return '';
-    return `<div class="txn-footnotes">${notes.join('')}</div>`;
+    return ` <span class="footnote-refs">[${footnoteIds.join(', ')}]</span>`;
 }
 
-function formatTransaction(t, footnotes) {
+function formatTransaction(t) {
     const action = t.transaction_aquired_disposed_code === 'A' ? 'Acquired' : 'Disposed';
     const parts = [
         `<span class="detail-label">Security:</span> ${t.security_title}`,
@@ -114,10 +110,10 @@ function formatTransaction(t, footnotes) {
         `<span class="detail-label">Ownership:</span> ${t.ownership_nature}`,
     ];
     if (t.is_equity_swap) parts.push(`<span class="detail-label">Equity Swap:</span> Yes`);
-    return parts.join('<br>') + renderFootnotes(t.footnote_ids, footnotes);
+    return parts.join('<br>') + renderFootnoteRefs(t.footnote_ids);
 }
 
-function formatDerivativeTransaction(t, footnotes) {
+function formatDerivativeTransaction(t) {
     const action = t.transaction_aquired_disposed_code === 'A' ? 'Acquired' : 'Disposed';
     const parts = [
         `<span class="detail-label">Security:</span> ${t.security_title}`,
@@ -132,7 +128,7 @@ function formatDerivativeTransaction(t, footnotes) {
         `<span class="detail-label">Ownership:</span> ${t.ownership_nature}`,
     ];
     if (t.is_equity_swap) parts.push(`<span class="detail-label">Equity Swap:</span> Yes`);
-    return parts.join('<br>') + renderFootnotes(t.footnote_ids, footnotes);
+    return parts.join('<br>') + renderFootnoteRefs(t.footnote_ids);
 }
 
 function renderFilingDetail(f) {
@@ -166,7 +162,7 @@ function renderFilingDetail(f) {
             <div class="detail-section">
                 <h4>Transactions</h4>
                 <div class="detail-transactions">
-                    ${ndTxns.map(t => `<div class="detail-transaction">${formatTransaction(t, doc.footnotes)}</div>`).join('')}
+                    ${ndTxns.map(t => `<div class="detail-transaction">${formatTransaction(t)}</div>`).join('')}
                 </div>
             </div>
         `);
@@ -178,8 +174,19 @@ function renderFilingDetail(f) {
             <div class="detail-section">
                 <h4>Derivative Transactions</h4>
                 <div class="detail-transactions">
-                    ${doc.derivative_transactions.map(t => `<div class="detail-transaction">${formatDerivativeTransaction(t, doc.footnotes)}</div>`).join('')}
+                    ${doc.derivative_transactions.map(t => `<div class="detail-transaction">${formatDerivativeTransaction(t)}</div>`).join('')}
                 </div>
+            </div>
+        `);
+    }
+
+    // Footnotes
+    const footnoteKeys = Object.keys(doc.footnotes || {});
+    if (footnoteKeys.length > 0) {
+        sections.push(`
+            <div class="detail-section">
+                <h4>Footnotes</h4>
+                ${footnoteKeys.map(k => `<p class="footnote"><span class="footnote-id">${k}:</span> ${doc.footnotes[k]}</p>`).join('')}
             </div>
         `);
     }
