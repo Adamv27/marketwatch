@@ -33,8 +33,8 @@ def store_filing_model(model: FilingData):
 
 
 def get_all_filings() -> list[dict]:
-    return list(db.filings.find())
+    return list(db.filings.find().sort('accepted_date', -1))
 
 
 def get_filings_by_ticker(ticker: str) -> list[dict]:
-    return list(db.filings.find({'primary_document.trading_symbol': ticker}))
+    return list(db.filings.find({'primary_document.trading_symbol': ticker}).sort('accepted_date', -1))
