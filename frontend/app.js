@@ -10,6 +10,16 @@ const filingsContainer = document.getElementById('filings-container');
 let scraperActive = false;
 let statusPollInterval = null;
 
+// Navigation
+document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`page-${btn.dataset.page}`).classList.add('active');
+    });
+});
+
 async function checkHealth() {
     try {
         const response = await fetch(`${API_URL}/health`);
@@ -25,11 +35,11 @@ async function checkHealth() {
 async function parseRecentFilings() {
     parseBtn.disabled = true;
     parseBtn.textContent = 'Parsing...';
-    filingsContainer.innerHTML = '';
 
     try {
         const response = await fetch(`${API_URL}/filings/parse`, { method: 'POST' });
         const filings = await response.json();
+        filingsContainer.innerHTML = '';
         renderFilings(filings);
     } catch (err) {
         filingsContainer.innerHTML = `<p class="error">Failed to parse filings: ${err.message}</p>`;

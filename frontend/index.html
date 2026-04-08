@@ -7,15 +7,39 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>MarketWatch</h1>
-    <div id="status"></div>
-    <div id="controls">
-        <button id="parse-filings-btn">Parse Recent Filings</button>
-        <button id="scraper-toggle-btn">Start Continuous Scraping</button>
-        <button id="load-filings-btn">Load Stored Filings</button>
-    </div>
-    <div id="scraper-status"></div>
-    <div id="filings-container"></div>
+    <header>
+        <h1>MarketWatch</h1>
+    </header>
+    <nav>
+        <button class="nav-btn active" data-page="system">System</button>
+        <button class="nav-btn" data-page="controls">Controls</button>
+        <button class="nav-btn" data-page="filings">Filings</button>
+    </nav>
+
+    <main>
+        <section id="page-system" class="page active">
+            <h2>System</h2>
+            <div id="status"></div>
+            <div id="system-controls">
+                <button id="parse-filings-btn">Parse Recent Filings</button>
+                <button id="scraper-toggle-btn">Start Continuous Scraping</button>
+            </div>
+            <div id="scraper-status"></div>
+        </section>
+
+        <section id="page-controls" class="page">
+            <h2>Controls</h2>
+        </section>
+
+        <section id="page-filings" class="page">
+            <h2>Filings</h2>
+            <div id="filings-controls">
+                <button id="load-filings-btn">Load Stored Filings</button>
+            </div>
+            <div id="filings-container"></div>
+        </section>
+    </main>
+
     <script src="app.js"></script>
 </body>
 </html>

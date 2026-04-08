@@ -11,14 +11,29 @@ body {
     padding: 2rem;
 }
 
+header {
+    margin-bottom: 1.5rem;
+}
+
 h1 {
+    margin-bottom: 0;
+}
+
+h2 {
     margin-bottom: 1rem;
+    color: #aaa;
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
 #status {
-    padding: 0.5rem 1rem;
+    padding: 0.3rem 0.8rem;
     border-radius: 4px;
+    font-size: 0.85rem;
     display: inline-block;
+    margin-bottom: 1rem;
 }
 
 #status.connected {
@@ -31,8 +46,44 @@ h1 {
     color: #f44336;
 }
 
-#controls {
-    margin: 1.5rem 0;
+nav {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid #2a2a2a;
+    margin-bottom: 1.5rem;
+}
+
+.nav-btn {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #888;
+    padding: 0.6rem 1.2rem;
+    cursor: pointer;
+    font-size: 0.95rem;
+    border-radius: 0;
+}
+
+.nav-btn:hover {
+    color: #e0e0e0;
+    background: none;
+}
+
+.nav-btn.active {
+    color: #e0e0e0;
+    border-bottom-color: #5b9bd5;
+}
+
+.page {
+    display: none;
+}
+
+.page.active {
+    display: block;
+}
+
+#system-controls, #filings-controls {
+    margin-bottom: 1rem;
 }
 
 button {
