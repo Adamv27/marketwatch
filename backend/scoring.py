@@ -3,7 +3,10 @@ import requests
 import finnhub;
 import os;
 import time
+from collections import Counter
 from datetime import datetime, timedelta
+
+from config import config
 
 
 _log = logging.getLogger(__name__)
@@ -119,12 +122,99 @@ def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float
         rs = avg_gain / avg_loss
         rsi = 100 - (100 / (1 + rs))
 
-    #If the 15 most recent closes are such that the average gain over 14 days is small and average loss is large, 
+    #If the 15 most recent closes are such that the average gain over 14 days is small and average loss is large,
     # RSI might be <30 (oversold). Conversely, strong recent gains push RSI toward >70 (overbought).
     return round(rsi, 2)
 
 
+MAX_OWNERSHIP_SCORE = 0.95
 
 
+def determine_direction(filing: dict) -> str | None:
+    volume = {'P': 0.0, 'S': 0.0}
+    for t in filing['primary_document']['non_derivative_transactions']:
+        code = t['transaction_code']
+        if code in volume:
+            volume[code] += t['transaction_shares'] * t['transaction_price_per_share']
+    if volume['P'] == 0.0 and volume['S'] == 0.0:
+        return None
+    if volume['P'] == volume['S']:
+        return None
+    return 'P' if volume['P'] > volume['S'] else 'S'
+
+
+def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None) -> dict:
+    ticker = filing['primary_document']['trading_symbol']
+    direction = determine_direction(filing)
+
+    if direction is None:
+        return {
+            'score': 0.0,
+            'aligned_insiders': 0,
+            'opposed_insiders': 0,
+            'weighted_sum': 0.0,
+            'insiders': [],
+        }
+
+    if peer_filings is None:
+        from backend.utils.mongo import get_filings_by_ticker
+        peer_filings = get_filings_by_ticker(ticker)
+
+    seen_ciks = {}
+    for peer in peer_filings:
+        peer_direction = determine_direction(peer)
+        if peer_direction is None:
+            continue
+        cik = peer['owner']['cik']
+        if cik in seen_ciks:
+            continue
+        role = peer['primary_document']['owner_relationship']
+        sign = 1.0 if peer_direction == direction else -1.0
+        seen_ciks[cik] = {
+            'cik': cik,
+            'name': peer['owner']['company_conformed_name'],
+            'role': role,
+            'direction': peer_direction,
+            'ownership_score': calculate_ownership_score(role),
+            'signed_score': sign * calculate_ownership_score(role),
+        }
+
+    insiders = list(seen_ciks.values())
+    aligned = [i for i in insiders if i['direction'] == direction]
+    opposed = [i for i in insiders if i['direction'] != direction]
+
+    if not aligned:
+        return {
+            'score': 0.0,
+            'aligned_insiders': 0,
+            'opposed_insiders': 0,
+            'weighted_sum': 0.0,
+            'insiders': insiders,
+        }
+
+    # Net ownership weight: aligned insiders add, opposed insiders subtract
+    weighted_sum = sum(i['signed_score'] for i in insiders)
+    # How many more insiders agree than disagree with this direction
+    net_count = len(aligned) - len(opposed)
+    # What fraction of the cap do we reach (0-1), saturates at CLUSTER_CAP
+    breadth = max(min(net_count / config.CLUSTER_CAP, 1.0), 0.0)
+    # How senior are the aligned insiders on average, normalized against CEO max
+    quality = max(weighted_sum / (len(aligned) * MAX_OWNERSHIP_SCORE), 0.0)
+    score = round(min(breadth * quality, 1.0), 3)
+
+    return {
+        'score': score,
+        'aligned_insiders': len(aligned),
+        'opposed_insiders': len(opposed),
+        'weighted_sum': round(weighted_sum, 3),
+        'insiders': insiders,
+    }
+
+
+def score_filing(filing: dict, peer_filings: list[dict] | None = None) -> dict:
+    return {
+        'direction': determine_direction(filing),
+        'cluster': calculate_cluster_score(filing, peer_filings),
+    }
 
 

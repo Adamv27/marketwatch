@@ -1,0 +1,191 @@
+from datetime import datetime
+from backend.models import (
+    FilingData, OwnerData, CompanyData, PrimaryDocument, NonDerivativeTransaction,
+)
+from backend.scoring import determine_direction, calculate_cluster_score, score_filing
+
+
+def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0) -> NonDerivativeTransaction:
+    return NonDerivativeTransaction(
+        security_title="Common Stock",
+        transaction_date="2026-04-01",
+        transaction_code=code,
+        is_equity_swap=False,
+        transaction_shares=shares,
+        transaction_price_per_share=price,
+        transaction_aquired_disposed_code="A",
+        shares_owned_following_transaction=5000,
+        ownership_nature="D",
+        footnote_ids=[],
+    )
+
+
+def make_filing_dict(
+    cik: str = "0000000001",
+    name: str = "Test Owner",
+    role: str = "director",
+    ticker: str = "TEST",
+    transactions: list[NonDerivativeTransaction] | None = None,
+) -> dict:
+    filing = FilingData(
+        owner=OwnerData(company_conformed_name=name, cik=cik, organization_name=""),
+        company=CompanyData(company_conformed_name="Test Co", cik="0000000002", organization_name="", standard_industrial_classification=""),
+        primary_document=PrimaryDocument(
+            owner_relationship=role,
+            trading_symbol=ticker,
+            non_derivative_transactions=transactions or [make_transaction()],
+            derivative_transactions=[],
+            footnotes={},
+            has_direct_equivalent_control=False,
+            data_url="https://example.com/filing",
+        ),
+        accepted_date=datetime(2026, 4, 1),
+    )
+    return filing.model_dump()
+
+
+# determine_direction
+
+def test_direction_purchase():
+    f = make_filing_dict(transactions=[make_transaction("P")])
+    assert determine_direction(f) == "P"
+
+
+def test_direction_sale():
+    f = make_filing_dict(transactions=[make_transaction("S")])
+    assert determine_direction(f) == "S"
+
+
+def test_direction_majority_wins():
+    f = make_filing_dict(transactions=[make_transaction("P"), make_transaction("P"), make_transaction("S")])
+    assert determine_direction(f) == "P"
+
+
+def test_direction_tie_returns_none():
+    f = make_filing_dict(transactions=[make_transaction("P"), make_transaction("S")])
+    assert determine_direction(f) is None
+
+
+def test_direction_no_ps_transactions():
+    f = make_filing_dict(transactions=[make_transaction("M")])
+    assert determine_direction(f) is None
+
+
+def test_direction_ignores_non_ps_codes():
+    f = make_filing_dict(transactions=[make_transaction("P"), make_transaction("M"), make_transaction("M")])
+    assert determine_direction(f) == "P"
+
+
+def test_direction_uses_volume_not_count():
+    # 1 large buy outweighs 2 small sells
+    f = make_filing_dict(transactions=[
+        make_transaction("P", shares=5000, price=50.0),
+        make_transaction("S", shares=5, price=50.0),
+        make_transaction("S", shares=5, price=50.0),
+    ])
+    assert determine_direction(f) == "P"
+
+
+# calculate_cluster_score
+
+def test_single_insider_cluster():
+    f = make_filing_dict(role="ceo")
+    result = calculate_cluster_score(f, peer_filings=[f])
+    assert result['aligned_insiders'] == 1
+    assert result['score'] == round((1 / 5) * (0.95 / 0.95), 3)  # 0.2
+
+
+def test_cluster_multiple_distinct_insiders():
+    f1 = make_filing_dict(cik="001", name="A", role="ceo")
+    f2 = make_filing_dict(cik="002", name="B", role="cfo")
+    f3 = make_filing_dict(cik="003", name="C", role="director")
+
+    result = calculate_cluster_score(f1, peer_filings=[f1, f2, f3])
+    assert result['aligned_insiders'] == 3
+    assert len(result['insiders']) == 3
+
+
+def test_cluster_deduplicates_by_cik():
+    f1 = make_filing_dict(cik="001", name="A", role="ceo")
+    f2 = make_filing_dict(cik="001", name="A", role="ceo")
+
+    result = calculate_cluster_score(f1, peer_filings=[f1, f2])
+    assert result['aligned_insiders'] == 1
+
+
+def test_cluster_opposite_direction_weakens_score():
+    buyer = make_filing_dict(cik="001", name="Buyer", role="director", transactions=[make_transaction("P")])
+    seller = make_filing_dict(cik="002", name="Seller", role="ceo", transactions=[make_transaction("S")])
+
+    result = calculate_cluster_score(buyer, peer_filings=[buyer, seller])
+    assert result['aligned_insiders'] == 1
+    assert result['opposed_insiders'] == 1
+    # net_count = 1 - 1 = 0, so breadth = 0, score = 0
+    assert result['score'] == 0.0
+    # weighted_sum is net: director(0.40) - ceo(0.95) = -0.55
+    assert result['weighted_sum'] == round(0.40 - 0.95, 3)
+
+
+def test_cluster_opposed_insider_drags_score_below_no_opposition():
+    buyers_only = [make_filing_dict(cik=f"b{i}", role="director") for i in range(3)]
+    buyers_with_seller = buyers_only + [
+        make_filing_dict(cik="s1", role="ceo", transactions=[make_transaction("S")])
+    ]
+
+    score_clean = calculate_cluster_score(buyers_only[0], peer_filings=buyers_only)['score']
+    score_opposed = calculate_cluster_score(buyers_only[0], peer_filings=buyers_with_seller)['score']
+    assert score_opposed < score_clean
+
+
+def test_cluster_no_direction_returns_zero():
+    f = make_filing_dict(transactions=[make_transaction("M")])
+    result = calculate_cluster_score(f, peer_filings=[f])
+    assert result['score'] == 0.0
+    assert result['aligned_insiders'] == 0
+
+
+def test_cluster_ceo_higher_quality_than_directors():
+    ceos = [make_filing_dict(cik=f"c{i}", role="ceo") for i in range(3)]
+    dirs = [make_filing_dict(cik=f"d{i}", role="director") for i in range(3)]
+
+    ceo_result = calculate_cluster_score(ceos[0], peer_filings=ceos)
+    dir_result = calculate_cluster_score(dirs[0], peer_filings=dirs)
+
+    assert ceo_result['score'] > dir_result['score']
+    assert ceo_result['aligned_insiders'] == dir_result['aligned_insiders']
+
+
+def test_cluster_cap_saturates_breadth():
+    filings = [make_filing_dict(cik=f"c{i}", role="ceo") for i in range(6)]
+    result = calculate_cluster_score(filings[0], peer_filings=filings)
+
+    # net_count = 6, breadth capped at 1.0 (6 > CLUSTER_CAP of 5)
+    expected_quality = 0.95 / 0.95  # 1.0
+    assert result['score'] == round(min(1.0 * expected_quality, 1.0), 3)
+    assert result['aligned_insiders'] == 6
+
+
+def test_cluster_weighted_sum_net():
+    f1 = make_filing_dict(cik="001", role="ceo")
+    f2 = make_filing_dict(cik="002", role="director")
+
+    result = calculate_cluster_score(f1, peer_filings=[f1, f2])
+    assert result['weighted_sum'] == round(0.95 + 0.40, 3)
+
+
+def test_cluster_weighted_sum_with_opposition():
+    buyer = make_filing_dict(cik="001", role="ceo", transactions=[make_transaction("P")])
+    seller = make_filing_dict(cik="002", role="cfo", transactions=[make_transaction("S")])
+
+    result = calculate_cluster_score(buyer, peer_filings=[buyer, seller])
+    assert result['weighted_sum'] == round(0.95 - 0.90, 3)
+
+
+# score_filing
+
+def test_score_filing_wraps_cluster():
+    f = make_filing_dict(role="ceo", transactions=[make_transaction("P")])
+    result = score_filing(f, peer_filings=[f])
+    assert result['direction'] == "P"
+    assert 'cluster' in result
+    assert result['cluster']['aligned_insiders'] == 1

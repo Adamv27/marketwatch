@@ -16,5 +16,7 @@ class Config(BaseModel):
     MIN_TRANSACTION_VALUE: int = 5_000
     FILTER_DIRECT_OWNERSHIP: bool = True
 
+    CLUSTER_CAP: int = 5
+
 
 config = Config()

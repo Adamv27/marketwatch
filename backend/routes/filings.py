@@ -1,5 +1,8 @@
+from collections import defaultdict
+
 from flask import Blueprint, jsonify
 from backend.utils.errors import handle_exceptions
+from backend.scoring import score_filing
 from backend import scraper_loop
 
 filings_bp = Blueprint('filings', __name__)
@@ -10,8 +13,16 @@ filings_bp = Blueprint('filings', __name__)
 def get_stored_filings():
     from backend.utils.mongo import get_all_filings
     filings = get_all_filings()
+
+    by_ticker = defaultdict(list)
     for f in filings:
         f.pop('_id', None)
+        by_ticker[f['primary_document']['trading_symbol']].append(f)
+
+    for f in filings:
+        ticker = f['primary_document']['trading_symbol']
+        f['scores'] = score_filing(f, peer_filings=by_ticker[ticker])
+
     return jsonify(filings)
 
 
