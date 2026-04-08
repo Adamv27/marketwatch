@@ -41,3 +41,39 @@ def set_transaction_codes():
     return jsonify({
         'allowed': sorted(config.ALLOWED_TRANSACTION_CODES),
     })
+
+
+@controls_bp.route('/controls/filter-10b5-1', methods=['GET'])
+def get_filter_10b5_1():
+    return jsonify({'enabled': config.FILTER_10B5_1})
+
+
+@controls_bp.route('/controls/filter-10b5-1', methods=['PUT'])
+def set_filter_10b5_1():
+    data = request.get_json()
+    config.FILTER_10B5_1 = data.get('enabled', True)
+    return jsonify({'enabled': config.FILTER_10B5_1})
+
+
+@controls_bp.route('/controls/filter-direct-ownership', methods=['GET'])
+def get_filter_direct_ownership():
+    return jsonify({'enabled': config.FILTER_DIRECT_OWNERSHIP})
+
+
+@controls_bp.route('/controls/filter-direct-ownership', methods=['PUT'])
+def set_filter_direct_ownership():
+    data = request.get_json()
+    config.FILTER_DIRECT_OWNERSHIP = data.get('enabled', True)
+    return jsonify({'enabled': config.FILTER_DIRECT_OWNERSHIP})
+
+
+@controls_bp.route('/controls/min-transaction-value', methods=['GET'])
+def get_min_transaction_value():
+    return jsonify({'value': config.MIN_TRANSACTION_VALUE})
+
+
+@controls_bp.route('/controls/min-transaction-value', methods=['PUT'])
+def set_min_transaction_value():
+    data = request.get_json()
+    config.MIN_TRANSACTION_VALUE = max(0, int(data.get('value', 5000)))
+    return jsonify({'value': config.MIN_TRANSACTION_VALUE})

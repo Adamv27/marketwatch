@@ -34,6 +34,22 @@
                     <label class="control-label">Transaction Codes</label>
                     <div id="transaction-code-checkboxes"></div>
                 </div>
+                <div class="control-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="filter-direct-ownership"> Require direct ownership
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="filter-10b5-1"> Filter out 10b5-1 transactions
+                    </label>
+                    <p class="control-note">Filings will only be stored if they contain at least one transaction with an allowed code that is not a 10b5-1 transaction (when enabled).</p>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Minimum Transaction Value</label>
+                    <div class="slider-row">
+                        <input type="range" id="min-txn-value" min="0" max="1000000" step="5000" value="5000">
+                        <span id="min-txn-value-display">$5,000</span>
+                    </div>
+                </div>
             </div>
             <div class="controls-section">
                 <h3>Scoring</h3>

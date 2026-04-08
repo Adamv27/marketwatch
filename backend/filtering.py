@@ -22,13 +22,9 @@ def filter_transaction_codes(filing_data: FilingData) -> bool:
 
 
 def filter_significant_transactions(filing_data: FilingData) -> bool:
-    # TODO: Should we calculate value from the sum of all transactions?
-    # Why just per transaction?
-    min_transaction_value = 100_000
-
     for transaction in filing_data.primary_document.non_derivative_transactions:
         value = transaction.transaction_shares * transaction.transaction_price_per_share
-        if value >= min_transaction_value:
+        if value >= config.MIN_TRANSACTION_VALUE:
             return True
     return False
 
@@ -70,10 +66,12 @@ def filing_passes_filters(filing_data: FilingData) -> bool:
     filters = [
         contains_non_derivative_transaction,
         filter_transaction_codes,
-        #filter_significant_transactions,
-        is_direct_ownership,
-        is_not_10b5_1,
+        filter_significant_transactions,
     ]
+    if config.FILTER_DIRECT_OWNERSHIP:
+        filters.append(is_direct_ownership)
+    if config.FILTER_10B5_1:
+        filters.append(is_not_10b5_1)
 
     for filter in filters:
         if not filter(filing_data):

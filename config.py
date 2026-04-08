@@ -12,6 +12,9 @@ class Config(BaseModel):
     FILINGS_TTL: timedelta = timedelta(days=30)
 
     ALLOWED_TRANSACTION_CODES: set[str] = {'P', 'S'}
+    FILTER_10B5_1: bool = True
+    MIN_TRANSACTION_VALUE: int = 5_000
+    FILTER_DIRECT_OWNERSHIP: bool = True
 
 
 config = Config()

@@ -312,7 +312,15 @@ async function loadTransactionCodes() {
         const allowed = new Set(data.allowed);
 
         txnCodeContainer.innerHTML = '';
-        for (const [code, description] of Object.entries(codes)) {
+        const sorted = Object.entries(codes).sort(([a], [b]) => {
+            const priority = ['P', 'S'];
+            const ai = priority.indexOf(a), bi = priority.indexOf(b);
+            if (ai !== -1 && bi !== -1) return ai - bi;
+            if (ai !== -1) return -1;
+            if (bi !== -1) return 1;
+            return a.localeCompare(b);
+        });
+        for (const [code, description] of sorted) {
             const label = document.createElement('label');
             label.className = 'checkbox-label';
             const checkbox = document.createElement('input');
@@ -342,8 +350,84 @@ async function saveTransactionCodes() {
     }
 }
 
+// Direct ownership filter toggle
+const filterDirectOwnership = document.getElementById('filter-direct-ownership');
+
+async function loadFilterDirectOwnership() {
+    try {
+        const res = await fetch(`${API_URL}/controls/filter-direct-ownership`);
+        const data = await res.json();
+        filterDirectOwnership.checked = data.enabled;
+    } catch {}
+}
+
+filterDirectOwnership.addEventListener('change', async () => {
+    try {
+        await fetch(`${API_URL}/controls/filter-direct-ownership`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: filterDirectOwnership.checked }),
+        });
+    } catch {}
+});
+
+// 10b5-1 filter toggle
+const filter10b51 = document.getElementById('filter-10b5-1');
+
+async function loadFilter10b51() {
+    try {
+        const res = await fetch(`${API_URL}/controls/filter-10b5-1`);
+        const data = await res.json();
+        filter10b51.checked = data.enabled;
+    } catch {}
+}
+
+filter10b51.addEventListener('change', async () => {
+    try {
+        await fetch(`${API_URL}/controls/filter-10b5-1`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: filter10b51.checked }),
+        });
+    } catch {}
+});
+
+// Minimum transaction value slider
+const minTxnSlider = document.getElementById('min-txn-value');
+const minTxnDisplay = document.getElementById('min-txn-value-display');
+
+function formatDollar(val) {
+    return '$' + Number(val).toLocaleString();
+}
+
+async function loadMinTxnValue() {
+    try {
+        const res = await fetch(`${API_URL}/controls/min-transaction-value`);
+        const data = await res.json();
+        minTxnSlider.value = data.value;
+        minTxnDisplay.textContent = formatDollar(data.value);
+    } catch {}
+}
+
+minTxnSlider.addEventListener('input', () => {
+    minTxnDisplay.textContent = formatDollar(minTxnSlider.value);
+});
+
+minTxnSlider.addEventListener('change', async () => {
+    try {
+        await fetch(`${API_URL}/controls/min-transaction-value`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ value: Number(minTxnSlider.value) }),
+        });
+    } catch {}
+});
+
 checkHealth();
 loadTransactionCodes();
+loadFilterDirectOwnership();
+loadFilter10b51();
+loadMinTxnValue();
 checkScraperStatus().then(() => {
     if (scraperActive) {
         statusPollInterval = setInterval(checkScraperStatus, 5000);

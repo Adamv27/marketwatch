@@ -111,6 +111,12 @@ nav {
     margin-bottom: 0.5rem;
 }
 
+#transaction-code-checkboxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 0 2rem;
+}
+
 .checkbox-label {
     display: block;
     font-size: 0.9rem;
@@ -125,6 +131,29 @@ nav {
 .checkbox-label input[type="checkbox"] {
     margin-right: 0.4rem;
     accent-color: #5b9bd5;
+}
+
+.slider-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.slider-row input[type="range"] {
+    width: 250px;
+    accent-color: #5b9bd5;
+}
+
+.slider-row span {
+    font-size: 0.9rem;
+    min-width: 5rem;
+}
+
+.control-note {
+    color: #666;
+    font-size: 0.8rem;
+    margin-top: 0.75rem;
+    line-height: 1.4;
 }
 
 #filings-filter {
