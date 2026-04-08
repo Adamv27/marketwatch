@@ -39,7 +39,6 @@ def _polling_loop():
                         store_filing_model(model)
                         with _lock:
                             _stats["filings_processed"] += 1
-                        _log.info(f"Parsed filing: {model.company_name}")
                 except Exception as e:
                     _log.error(f"Error processing {entry.data_url}: {e}")
                     with _lock:
