@@ -7,6 +7,7 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta
 
+from backend.utils.mongo import get_filings_by_ticker
 from config import config
 
 
@@ -193,7 +194,6 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
         }
 
     if peer_filings is None:
-        from backend.utils.mongo import get_filings_by_ticker
         peer_filings = get_filings_by_ticker(ticker, days=config.SCORING_WINDOW)
 
     # Always include the current filing's insider first
