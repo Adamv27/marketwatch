@@ -40,6 +40,7 @@ def is_direct_ownership(filing_data: FilingData) -> bool:
     for transaction in filing_data.primary_document.non_derivative_transactions:
         if transaction.ownership_nature == 'D':
             return True
+    _log.info(f'{filing_data.company_name} has no direct ownership transactions')
     return False
 
 
