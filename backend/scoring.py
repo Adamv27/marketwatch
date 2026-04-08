@@ -151,10 +151,11 @@ def calculate_conviction_score(filing: dict) -> dict:
     if direction is None:
         return zero
 
-    txns = [
-        t for t in filing['primary_document']['non_derivative_transactions']
-        if t['transaction_code'] in ('P', 'S')
-    ]
+    txns = sorted(
+        (t for t in filing['primary_document']['non_derivative_transactions']
+         if t['transaction_code'] in ('P', 'S')),
+        key=lambda t: t['transaction_date'],
+    )
     if not txns:
         return zero
 
@@ -169,7 +170,7 @@ def calculate_conviction_score(filing: dict) -> dict:
     # Volume Weighted Average Price - the average price paid per share across all transactions in the filing, weighted by how many shares were traded at each price
     vwap = dollar_volume / dir_shares
 
-    # Last P/S transaction has the final shares_owned_following_transaction
+    # Chronologically last P/S transaction has the final shares_owned_following_transaction
     shares_after = txns[-1]['shares_owned_following_transaction']
 
     # Net share change across ALL P/S transactions in the filing
@@ -185,7 +186,7 @@ def calculate_conviction_score(filing: dict) -> dict:
 
     if prior_position_value <= 0:
         ratio = float('inf')
-        score = 1.0
+        score = 1.0 if dollar_volume >= config.MIN_TRANSACTION_VALUE else 0.0
     else:
         ratio = dollar_volume / prior_position_value
         effective_ratio = ratio * (1 + ownership_score)

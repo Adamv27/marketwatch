@@ -326,11 +326,19 @@ def test_conviction_basic_sale():
 
 
 def test_conviction_first_time_buyer():
-    # Buy 1000 shares, own 1000 after → prior = 0 → max conviction
+    # Buy 1000 shares at $50 ($50k >= MIN_TRANSACTION_VALUE), own 1000 after → prior = 0 → max conviction
     f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=50.0, shares_owned_following=1000)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 0.0
     assert result['score'] == 1.0
+
+
+def test_conviction_first_time_buyer_below_threshold():
+    # Buy 10 shares at $1 ($10 < MIN_TRANSACTION_VALUE) → new position but too small to be meaningful
+    f = make_filing_dict(transactions=[make_transaction("P", shares=10, price=1.0, shares_owned_following=10)])
+    result = calculate_conviction_score(f)
+    assert result['shares_before'] == 0.0
+    assert result['score'] == 0.0
 
 
 def test_conviction_complete_liquidation():
@@ -382,6 +390,19 @@ def test_conviction_returns_supporting_data():
     result = calculate_conviction_score(f)
     expected_keys = {'score', 'dollar_volume', 'prior_position_value', 'ratio', 'ownership_score', 'shares_before', 'shares_after', 'vwap'}
     assert set(result.keys()) == expected_keys
+
+
+def test_conviction_out_of_order_transactions():
+    # Transactions listed out of chronological order — should still use the latest date's shares_owned
+    txns = [
+        make_transaction("P", shares=500, price=50.0, transaction_date="2026-04-06", shares_owned_following=5500),
+        make_transaction("P", shares=500, price=50.0, transaction_date="2026-04-03", shares_owned_following=5000),
+    ]
+    f = make_filing_dict(transactions=txns)
+    result = calculate_conviction_score(f)
+    # Sorted by date, last is 2026-04-06 with 5500 shares after
+    assert result['shares_after'] == 5500.0
+    assert result['shares_before'] == 4500.0
 
 
 def test_conviction_ceo_scores_higher_than_director():
