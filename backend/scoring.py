@@ -130,6 +130,14 @@ def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float
 MAX_OWNERSHIP_SCORE = 0.95
 
 
+def transaction_volume(filing: dict) -> float:
+    return sum(
+        t['transaction_shares'] * t['transaction_price_per_share']
+        for t in filing['primary_document']['non_derivative_transactions']
+        if t['transaction_code'] in ('P', 'S')
+    )
+
+
 def determine_direction(filing: dict) -> str | None:
     volume = {'P': 0.0, 'S': 0.0}
     for t in filing['primary_document']['non_derivative_transactions']:
@@ -160,7 +168,21 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
         from backend.utils.mongo import get_filings_by_ticker
         peer_filings = get_filings_by_ticker(ticker)
 
-    seen_ciks = {}
+    # Always include the current filing's insider first
+    own_cik = filing['owner']['cik']
+    own_role = filing['primary_document']['owner_relationship']
+    own_volume = transaction_volume(filing)
+    seen_ciks = {
+        own_cik: {
+            'cik': own_cik,
+            'name': filing['owner']['company_conformed_name'],
+            'role': own_role,
+            'direction': direction,
+            'ownership_score': calculate_ownership_score(own_role),
+            'volume': round(own_volume, 2),
+        }
+    }
+
     for peer in peer_filings:
         peer_direction = determine_direction(peer)
         if peer_direction is None:
@@ -169,12 +191,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
         if cik in seen_ciks:
             continue
         role = peer['primary_document']['owner_relationship']
-        volume = sum(
-            t['transaction_shares'] * t['transaction_price_per_share']
-            for t in peer['primary_document']['non_derivative_transactions']
-            if t['transaction_code'] in ('P', 'S')
-        )
-        sign = 1.0 if peer_direction == direction else -1.0
+        volume = transaction_volume(peer)
         seen_ciks[cik] = {
             'cik': cik,
             'name': peer['owner']['company_conformed_name'],
@@ -187,15 +204,6 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
     insiders = list(seen_ciks.values())
     aligned = [i for i in insiders if i['direction'] == direction]
     opposed = [i for i in insiders if i['direction'] != direction]
-
-    if not aligned:
-        return {
-            'score': 0.0,
-            'aligned_insiders': 0,
-            'opposed_insiders': 0,
-            'weighted_sum': 0.0,
-            'insiders': insiders,
-        }
 
     # Volume-weighted ownership: each insider's role score scaled by their dollar volume
     total_volume = sum(i['volume'] for i in insiders)
@@ -230,5 +238,3 @@ def score_filing(filing: dict, peer_filings: list[dict] | None = None) -> dict:
         'direction': determine_direction(filing),
         'cluster': calculate_cluster_score(filing, peer_filings),
     }
-
-

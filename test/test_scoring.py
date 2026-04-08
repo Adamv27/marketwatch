@@ -155,6 +155,23 @@ def test_cluster_small_opposing_volume_barely_affects_score():
     assert score_clean > score_with_tiny_sell
 
 
+def test_cluster_filing_always_counts_itself():
+    # CEO buys 50k shares, but all 3 peers sold — filing's own insider still counts
+    ceo_buyer = make_filing_dict(cik="ceo1", role="ceo", transactions=[make_transaction("P", shares=50000, price=10.0)])
+    sellers = [
+        make_filing_dict(cik=f"s{i}", role="director", transactions=[make_transaction("S", shares=1000, price=10.0)])
+        for i in range(3)
+    ]
+
+    # Peers don't include the CEO's own filing (e.g., it hasn't been stored yet)
+    result = calculate_cluster_score(ceo_buyer, peer_filings=sellers)
+    # Filing's insider is included even though it wasn't in peer_filings
+    assert result['aligned_insiders'] == 1
+    assert result['opposed_insiders'] == 3
+    # Score is low because more insiders oppose than agree, but we still get a full breakdown
+    assert len(result['insiders']) == 4
+
+
 def test_cluster_no_direction_returns_zero():
     f = make_filing_dict(transactions=[make_transaction("M")])
     result = calculate_cluster_score(f, peer_filings=[f])
