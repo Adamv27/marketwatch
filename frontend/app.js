@@ -193,6 +193,14 @@ function renderFilingDetail(f) {
         `);
     }
 
+    // Score button
+    sections.push(`
+        <div class="detail-section">
+            <button class="score-btn" onclick="toggleScoreDetail(this, ${JSON.stringify(f.scores).replace(/"/g, '&quot;')})">Show Score</button>
+            <div class="score-detail" style="display:none;"></div>
+        </div>
+    `);
+
     // Filing link
     sections.push(`
         <div class="detail-section">
@@ -201,6 +209,58 @@ function renderFilingDetail(f) {
     `);
 
     return sections.join('');
+}
+
+function toggleScoreDetail(btn, scores) {
+    const container = btn.nextElementSibling;
+    const isOpen = container.style.display !== 'none';
+    if (isOpen) {
+        container.style.display = 'none';
+        btn.textContent = 'Show Score';
+        return;
+    }
+    container.style.display = 'block';
+    btn.textContent = 'Hide Score';
+
+    const c = scores.cluster;
+    const dirLabel = scores.direction === 'P' ? 'Buy' : scores.direction === 'S' ? 'Sell' : 'None';
+
+    const insiderRows = c.insiders.map(i => {
+        const dir = i.direction === 'P' ? 'Buy' : 'Sell';
+        const sign = i.direction === scores.direction ? '+' : '-';
+        const signClass = i.direction === scores.direction ? 'aligned' : 'opposed';
+        return `<tr class="insider-${signClass}">
+            <td>${i.name}</td>
+            <td>${i.role}</td>
+            <td>${dir}</td>
+            <td>${i.ownership_score.toFixed(2)}</td>
+            <td>$${Number(i.volume).toLocaleString()}</td>
+            <td>${i.transaction_date || '-'}</td>
+        </tr>`;
+    }).join('');
+
+    container.innerHTML = `
+        <div class="score-summary">
+            <div class="score-main">
+                <span class="score-value">${c.score.toFixed(3)}</span>
+                <span class="score-label">Cluster Score</span>
+            </div>
+            <div class="score-components">
+                <div><span class="detail-label">Direction:</span> ${dirLabel}</div>
+                <div><span class="detail-label">Aligned:</span> ${c.aligned_insiders} insider${c.aligned_insiders !== 1 ? 's' : ''}</div>
+                <div><span class="detail-label">Opposed:</span> ${c.opposed_insiders} insider${c.opposed_insiders !== 1 ? 's' : ''}</div>
+                <div><span class="detail-label">Weighted Sum:</span> ${c.weighted_sum.toFixed(3)}</div>
+                <div><span class="detail-label">Velocity:</span> ${c.velocity.toFixed(3)}</div>
+            </div>
+        </div>
+        ${c.insiders.length > 0 ? `
+        <table class="score-insiders-table">
+            <thead>
+                <tr><th>Insider</th><th>Role</th><th>Direction</th><th>Ownership</th><th>Volume</th><th>Trade Date</th></tr>
+            </thead>
+            <tbody>${insiderRows}</tbody>
+        </table>` : ''}
+    `;
 }
 
 function renderFilings(filings) {

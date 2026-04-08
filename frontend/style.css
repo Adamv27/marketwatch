@@ -340,6 +340,83 @@ td a {
     font-size: 0.9rem;
 }
 
+.score-btn {
+    background: #1a2a3a;
+    border: 1px solid #2a4a6a;
+    color: #5b9bd5;
+    padding: 0.4rem 1rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.score-btn:hover {
+    background: #2a4a6a;
+    color: #e0e0e0;
+}
+
+.score-detail {
+    margin-top: 0.75rem;
+}
+
+.score-summary {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    margin-bottom: 0.75rem;
+}
+
+.score-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 5rem;
+}
+
+.score-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #5b9bd5;
+}
+
+.score-label {
+    font-size: 0.75rem;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.score-components {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    font-size: 0.9rem;
+    padding-top: 0.2rem;
+}
+
+.score-insiders-table {
+    width: 100%;
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.score-insiders-table th {
+    background: #1a1a1a;
+    font-size: 0.8rem;
+}
+
+.score-insiders-table td {
+    padding: 0.35rem 0.75rem;
+}
+
+.insider-aligned td {
+    color: #4caf50;
+}
+
+.insider-opposed td {
+    color: #f44336;
+}
+
 .error {
     color: #f44336;
     margin-top: 1rem;
