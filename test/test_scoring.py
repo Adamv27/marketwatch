@@ -97,7 +97,7 @@ def test_single_insider_cluster():
     assert result['aligned_insiders'] == 1
     # Single insider gets neutral velocity (1.0), score = breadth × quality
     assert result['velocity'] == 1.0
-    assert result['score'] == round((1 / 5) * (0.95 / 0.95), 3)  # 0.2
+    assert result['score'] == round((1 / 3) * (0.95 / 0.95), 3)  # 0.333
 
 
 def test_cluster_multiple_distinct_insiders():
@@ -198,7 +198,7 @@ def test_cluster_cap_saturates_breadth():
     filings = [make_filing_dict(cik=f"c{i}", role="ceo") for i in range(6)]
     result = calculate_cluster_score(filings[0], peer_filings=filings)
 
-    # net_count = 6, breadth capped at 1.0 (6 > CLUSTER_CAP of 5)
+    # net_count = 6, breadth capped at 1.0 (6 > CLUSTER_CAP of 3)
     # All same role and same volume, so quality = 0.95 / 0.95 = 1.0
     # Score may be slightly below 1.0 due to intra-day velocity decay
     assert result['score'] > 0.9

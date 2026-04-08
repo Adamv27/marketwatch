@@ -126,3 +126,15 @@ def set_scoring_window():
     data = request.get_json()
     config.SCORING_WINDOW = max(1, int(data.get('value', 30)))
     return jsonify({'value': config.SCORING_WINDOW})
+
+
+@controls_bp.route('/controls/cluster-cap', methods=['GET'])
+def get_cluster_cap():
+    return jsonify({'value': config.CLUSTER_CAP})
+
+
+@controls_bp.route('/controls/cluster-cap', methods=['PUT'])
+def set_cluster_cap():
+    data = request.get_json()
+    config.CLUSTER_CAP = max(1, int(data.get('value', 5)))
+    return jsonify({'value': config.CLUSTER_CAP})

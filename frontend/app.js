@@ -587,6 +587,33 @@ scoringWindowSlider.addEventListener('change', async () => {
     } catch {}
 });
 
+// Cluster cap slider
+const clusterCapSlider = document.getElementById('cluster-cap');
+const clusterCapDisplay = document.getElementById('cluster-cap-display');
+
+async function loadClusterCap() {
+    try {
+        const res = await fetch(`${API_URL}/controls/cluster-cap`);
+        const data = await res.json();
+        clusterCapSlider.value = data.value;
+        clusterCapDisplay.textContent = data.value;
+    } catch {}
+}
+
+clusterCapSlider.addEventListener('input', () => {
+    clusterCapDisplay.textContent = clusterCapSlider.value;
+});
+
+clusterCapSlider.addEventListener('change', async () => {
+    try {
+        await fetch(`${API_URL}/controls/cluster-cap`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ value: Number(clusterCapSlider.value) }),
+        });
+    } catch {}
+});
+
 checkHealth();
 loadTransactionCodes();
 loadFilterDirectOwnership();
@@ -594,6 +621,7 @@ loadFilter10b51();
 loadMinTxnValue();
 loadOwnershipScores();
 loadScoringWindow();
+loadClusterCap();
 checkScraperStatus().then(() => {
     if (scraperActive) {
         statusPollInterval = setInterval(checkScraperStatus, 5000);

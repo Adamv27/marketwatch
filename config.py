@@ -16,7 +16,7 @@ class Config(BaseModel):
     MIN_TRANSACTION_VALUE: int = 5_000
     FILTER_DIRECT_OWNERSHIP: bool = True
 
-    CLUSTER_CAP: int = 5
+    CLUSTER_CAP: int = 3
     SCORING_WINDOW: int = 30
 
     OWNERSHIP_SCORES: dict[str, float] = {
