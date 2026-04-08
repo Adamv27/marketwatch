@@ -10,6 +10,7 @@ let statusPollInterval = null;
 let filingsRefreshInterval = null;
 let currentPage = 'system';
 let allFilings = [];
+let expandedFilings = new Set();
 
 const tickerFilter = document.getElementById('ticker-filter');
 tickerFilter.addEventListener('input', () => {
@@ -289,14 +290,16 @@ function renderFilings(filings) {
         </thead>
         <tbody>
             ${filings.map((f, i) => {
+                const filingKey = f.primary_document.data_url;
+                const isOpen = expandedFilings.has(filingKey);
                 const txns = f.primary_document.non_derivative_transactions.filter(t => t.transaction_code === 'P' || t.transaction_code === 'S');
                 const txnSummary = txns.map(t => {
                     const action = t.transaction_aquired_disposed_code === 'A' ? 'Buy' : 'Sell';
                     return `${action} ${Number(t.transaction_shares).toLocaleString()} @ $${Number(t.transaction_price_per_share).toFixed(2)}`;
                 }).join('<br>');
                 return `
-                <tr class="filing-row" data-index="${i}">
-                    <td class="expand-toggle">&#9654;</td>
+                <tr class="filing-row${isOpen ? ' expanded' : ''}" data-key="${filingKey}">
+                    <td class="expand-toggle">${isOpen ? '&#9660;' : '&#9654;'}</td>
                     <td>${f.company.company_conformed_name}</td>
                     <td>${f.primary_document.trading_symbol}</td>
                     <td>${f.owner.company_conformed_name}</td>
@@ -304,7 +307,7 @@ function renderFilings(filings) {
                     <td>${txnSummary || '-'}</td>
                     <td>${new Date(f.accepted_date).toLocaleString('en-US', { timeZone: 'America/New_York' })}</td>
                 </tr>
-                <tr class="filing-detail" data-index="${i}">
+                <tr class="filing-detail${isOpen ? ' open' : ''}" data-key="${filingKey}">
                     <td colspan="7">
                         <div class="detail-content">${renderFilingDetail(f)}</div>
                     </td>
@@ -315,12 +318,17 @@ function renderFilings(filings) {
 
     table.querySelectorAll('.filing-row').forEach(row => {
         row.addEventListener('click', () => {
-            const idx = row.dataset.index;
-            const detail = table.querySelector(`.filing-detail[data-index="${idx}"]`);
+            const key = row.dataset.key;
+            const detail = table.querySelector(`.filing-detail[data-key="${key}"]`);
             const toggle = row.querySelector('.expand-toggle');
             const isOpen = detail.classList.toggle('open');
             row.classList.toggle('expanded', isOpen);
             toggle.innerHTML = isOpen ? '&#9660;' : '&#9654;';
+            if (isOpen) {
+                expandedFilings.add(key);
+            } else {
+                expandedFilings.delete(key);
+            }
         });
     });
 
