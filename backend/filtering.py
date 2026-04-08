@@ -22,11 +22,15 @@ def filter_transaction_codes(filing_data: FilingData) -> bool:
 
 
 def filter_significant_transactions(filing_data: FilingData) -> bool:
-    for transaction in filing_data.primary_document.non_derivative_transactions:
-        value = transaction.transaction_shares * transaction.transaction_price_per_share
-        if value >= config.MIN_TRANSACTION_VALUE:
-            return True
-    return False
+    total = sum(
+        transaction.transaction_shares * transaction.transaction_price_per_share
+        for transaction in filing_data.primary_document.non_derivative_transactions
+        if transaction.transaction_code in config.ALLOWED_TRANSACTION_CODES
+    )
+    if total < config.MIN_TRANSACTION_VALUE:
+        _log.info(f'{filing_data.company_name} total transaction value ${total:,.2f} below minimum ${config.MIN_TRANSACTION_VALUE:,}')
+        return False
+    return True
 
 
 def is_direct_ownership(filing_data: FilingData) -> bool:
