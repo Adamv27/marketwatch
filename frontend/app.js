@@ -2,12 +2,13 @@ const API_URL = 'http://localhost:5000';
 
 const statusEl = document.getElementById('status');
 const scraperToggleBtn = document.getElementById('scraper-toggle-btn');
-const loadFilingsBtn = document.getElementById('load-filings-btn');
 const scraperStatusEl = document.getElementById('scraper-status');
 const filingsContainer = document.getElementById('filings-container');
 
 let scraperActive = false;
 let statusPollInterval = null;
+let filingsRefreshInterval = null;
+let currentPage = 'system';
 
 // Navigation
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -15,7 +16,15 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
-        document.getElementById(`page-${btn.dataset.page}`).classList.add('active');
+        currentPage = btn.dataset.page;
+        document.getElementById(`page-${currentPage}`).classList.add('active');
+
+        if (currentPage === 'filings') {
+            loadStoredFilings();
+            startFilingsRefresh();
+        } else {
+            stopFilingsRefresh();
+        }
     });
 });
 
@@ -126,24 +135,30 @@ function renderFilings(filings) {
 }
 
 async function loadStoredFilings() {
-    loadFilingsBtn.disabled = true;
-    loadFilingsBtn.textContent = 'Loading...';
-    filingsContainer.innerHTML = '';
-
     try {
         const response = await fetch(`${API_URL}/filings`);
         const filings = await response.json();
+        filingsContainer.innerHTML = '';
         renderFilings(filings);
     } catch (err) {
         filingsContainer.innerHTML = `<p class="error">Failed to load filings: ${err.message}</p>`;
-    } finally {
-        loadFilingsBtn.disabled = false;
-        loadFilingsBtn.textContent = 'Load Stored Filings';
+    }
+}
+
+function startFilingsRefresh() {
+    if (!filingsRefreshInterval) {
+        filingsRefreshInterval = setInterval(loadStoredFilings, 30000);
+    }
+}
+
+function stopFilingsRefresh() {
+    if (filingsRefreshInterval) {
+        clearInterval(filingsRefreshInterval);
+        filingsRefreshInterval = null;
     }
 }
 
 scraperToggleBtn.addEventListener('click', toggleScraper);
-loadFilingsBtn.addEventListener('click', loadStoredFilings);
 
 checkHealth();
 checkScraperStatus().then(() => {
