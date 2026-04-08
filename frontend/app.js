@@ -299,7 +299,49 @@ function stopFilingsRefresh() {
 
 scraperToggleBtn.addEventListener('click', toggleScraper);
 
+// Transaction code checkboxes
+const txnCodeContainer = document.getElementById('transaction-code-checkboxes');
+
+async function loadTransactionCodes() {
+    try {
+        const res = await fetch(`${API_URL}/controls/transaction-codes`);
+        const data = await res.json();
+        const codes = data.codes;
+        const allowed = new Set(data.allowed);
+
+        txnCodeContainer.innerHTML = '';
+        for (const [code, description] of Object.entries(codes)) {
+            const label = document.createElement('label');
+            label.className = 'checkbox-label';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = code;
+            checkbox.checked = allowed.has(code);
+            checkbox.addEventListener('change', saveTransactionCodes);
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(` ${code} — ${description}`));
+            txnCodeContainer.appendChild(label);
+        }
+    } catch {
+        txnCodeContainer.innerHTML = '<p class="error">Failed to load transaction codes</p>';
+    }
+}
+
+async function saveTransactionCodes() {
+    const checked = [...txnCodeContainer.querySelectorAll('input:checked')].map(cb => cb.value);
+    try {
+        await fetch(`${API_URL}/controls/transaction-codes`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ allowed: checked }),
+        });
+    } catch {
+        // silently fail, checkbox state is still visible
+    }
+}
+
 checkHealth();
+loadTransactionCodes();
 checkScraperStatus().then(() => {
     if (scraperActive) {
         statusPollInterval = setInterval(checkScraperStatus, 5000);

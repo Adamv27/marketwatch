@@ -1,19 +1,18 @@
 import logging
 
 from backend.models import FilingData
+from config import config
 
 
 _log = logging.getLogger(__name__)
 
 
 def filter_transaction_codes(filing_data: FilingData) -> bool:
-    allowed_transaction_codes = {'P', 'S'}
-
     transaction_codes = [transaction.transaction_code for transaction in filing_data.primary_document.non_derivative_transactions]
 
     any_allowed_transaction_codes = any(
-        code in allowed_transaction_codes
-        for code in transaction_codes 
+        code in config.ALLOWED_TRANSACTION_CODES
+        for code in transaction_codes
     )
 
     if not any_allowed_transaction_codes:
@@ -59,10 +58,9 @@ def transaction_is_10b5_1(transaction, footnotes: dict[str, str]) -> bool:
 
 
 def is_not_10b5_1(filing_data: FilingData) -> bool:
-    allowed_codes = {'P', 'S'}
     footnotes = filing_data.primary_document.footnotes
     for transaction in filing_data.primary_document.non_derivative_transactions:
-        if transaction.transaction_code in allowed_codes and not transaction_is_10b5_1(transaction, footnotes):
+        if transaction.transaction_code in config.ALLOWED_TRANSACTION_CODES and not transaction_is_10b5_1(transaction, footnotes):
             return True
     _log.info(f'{filing_data.company_name} has no non-10b5-1 P/S transactions')
     return False

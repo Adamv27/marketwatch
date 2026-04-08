@@ -8,7 +8,9 @@ def create_app():
 
     from backend.routes.health import health_bp
     from backend.routes.filings import filings_bp
+    from backend.routes.controls import controls_bp
     app.register_blueprint(health_bp)
     app.register_blueprint(filings_bp)
+    app.register_blueprint(controls_bp)
 
     return app

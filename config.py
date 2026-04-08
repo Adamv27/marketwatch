@@ -11,5 +11,7 @@ class Config(BaseModel):
 
     FILINGS_TTL: timedelta = timedelta(days=30)
 
+    ALLOWED_TRANSACTION_CODES: set[str] = {'P', 'S'}
+
 
 config = Config()
