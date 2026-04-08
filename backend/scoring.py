@@ -62,24 +62,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
 
 
 def calculate_ownership_score(title:str) -> float:
-    match title:
-        case 'ceo':
-            return .95
-        case 'cfo':
-            return .90
-        case 'president' | 'coo':
-            return .75
-        case 'cto':
-            return .65
-        case 'vp':
-            return .50
-        case 'director':
-            return .40
-        case 'tenpercentowner':
-            return .30
-        case 'other':
-            return .20
-    return 0.0
+    return config.OWNERSHIP_SCORES.get(title, config.OWNERSHIP_SCORES.get('other', 0.0))
 
 def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float:
     #track price changes over past 14 days
@@ -127,7 +110,8 @@ def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float
     return round(rsi, 2)
 
 
-MAX_OWNERSHIP_SCORE = 0.95
+def max_ownership_score():
+    return max(config.OWNERSHIP_SCORES.values()) if config.OWNERSHIP_SCORES else 1.0
 
 
 def transaction_volume(filing: dict) -> float:
@@ -211,7 +195,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
 
     if peer_filings is None:
         from backend.utils.mongo import get_filings_by_ticker
-        peer_filings = get_filings_by_ticker(ticker)
+        peer_filings = get_filings_by_ticker(ticker, days=config.SCORING_WINDOW)
 
     # Always include the current filing's insider first
     own_cik = filing['owner']['cik']
@@ -268,7 +252,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
     # What fraction of the cap do we reach (0-1), saturates at CLUSTER_CAP
     breadth = max(min(net_count / config.CLUSTER_CAP, 1.0), 0.0)
     # How senior are the insiders weighted by how much they traded, normalized against CEO max
-    quality = max(weighted_sum / MAX_OWNERSHIP_SCORE, 0.0)
+    quality = max(weighted_sum / max_ownership_score(), 0.0)
     # Are aligned trades accelerating? Only applies when there's a cluster (2+)
     now = _earliest_transaction_date(filing)
     if now is None:

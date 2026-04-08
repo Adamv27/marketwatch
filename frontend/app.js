@@ -510,11 +510,90 @@ minTxnSlider.addEventListener('change', async () => {
     } catch {}
 });
 
+// Ownership score sliders
+const ownershipContainer = document.getElementById('ownership-score-sliders');
+let ownershipTitles = {};
+
+async function loadOwnershipScores() {
+    try {
+        const res = await fetch(`${API_URL}/controls/ownership-scores`);
+        const data = await res.json();
+        ownershipTitles = data.titles;
+        const scores = data.scores;
+
+        ownershipContainer.innerHTML = '';
+        const defaults = data.defaults;
+        const sorted = Object.entries(ownershipTitles).sort(([a], [b]) => (defaults[b] ?? 0) - (defaults[a] ?? 0));
+        for (const [key, label] of sorted) {
+            const value = scores[key] ?? 0;
+            const row = document.createElement('div');
+            row.className = 'slider-row';
+            row.innerHTML = `
+                <label class="ownership-label">${label}</label>
+                <input type="range" class="ownership-slider" data-key="${key}" min="0" max="1" step="0.05" value="${value}">
+                <span class="ownership-value">${value.toFixed(2)}</span>
+            `;
+            const slider = row.querySelector('input');
+            const display = row.querySelector('.ownership-value');
+            slider.addEventListener('input', () => {
+                display.textContent = Number(slider.value).toFixed(2);
+            });
+            slider.addEventListener('change', saveOwnershipScores);
+            ownershipContainer.appendChild(row);
+        }
+    } catch {
+        ownershipContainer.innerHTML = '<p class="error">Failed to load ownership scores</p>';
+    }
+}
+
+async function saveOwnershipScores() {
+    const scores = {};
+    for (const slider of ownershipContainer.querySelectorAll('.ownership-slider')) {
+        scores[slider.dataset.key] = Number(slider.value);
+    }
+    try {
+        await fetch(`${API_URL}/controls/ownership-scores`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scores }),
+        });
+    } catch {}
+}
+
+// Scoring window slider
+const scoringWindowSlider = document.getElementById('scoring-window');
+const scoringWindowDisplay = document.getElementById('scoring-window-display');
+
+async function loadScoringWindow() {
+    try {
+        const res = await fetch(`${API_URL}/controls/scoring-window`);
+        const data = await res.json();
+        scoringWindowSlider.value = data.value;
+        scoringWindowDisplay.textContent = `${data.value} days`;
+    } catch {}
+}
+
+scoringWindowSlider.addEventListener('input', () => {
+    scoringWindowDisplay.textContent = `${scoringWindowSlider.value} days`;
+});
+
+scoringWindowSlider.addEventListener('change', async () => {
+    try {
+        await fetch(`${API_URL}/controls/scoring-window`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ value: Number(scoringWindowSlider.value) }),
+        });
+    } catch {}
+});
+
 checkHealth();
 loadTransactionCodes();
 loadFilterDirectOwnership();
 loadFilter10b51();
 loadMinTxnValue();
+loadOwnershipScores();
+loadScoringWindow();
 checkScraperStatus().then(() => {
     if (scraperActive) {
         statusPollInterval = setInterval(checkScraperStatus, 5000);

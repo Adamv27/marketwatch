@@ -17,6 +17,19 @@ class Config(BaseModel):
     FILTER_DIRECT_OWNERSHIP: bool = True
 
     CLUSTER_CAP: int = 5
+    SCORING_WINDOW: int = 30
+
+    OWNERSHIP_SCORES: dict[str, float] = {
+        'ceo': 0.95,
+        'cfo': 0.90,
+        'president': 0.75,
+        'coo': 0.75,
+        'cto': 0.65,
+        'vp': 0.50,
+        'director': 0.40,
+        'tenpercentowner': 0.30,
+        'other': 0.20,
+    }
 
 
 config = Config()

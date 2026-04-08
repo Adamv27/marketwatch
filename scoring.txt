@@ -1,0 +1,24 @@
+You're right — cluster score should purely reflect the collective signal. The Oscar Health CEO trade is a strong signal for completely different reasons that cluster scoring can't capture. Here's   
+  what I'd recommend adding:              
+                                              
+  1. Conviction Score — How much skin is the insider putting in the game?                                                                                                                               
+  - Compare the dollar volume of the transaction against the insider's existing position (shares_owned_following_transaction tells us their total holdings). A CEO spending $12M to increase their
+  position by ~10% is a huge conviction signal. The INDI COO selling $14k is noise.                                                                                                                     
+  - Also factor in the ownership score (CEO buying > director buying)                                                                                                                                   
+                                                                                                                                                                                                        
+  2. Dip Score — You already have calculate_dip_score built. Is the insider buying into weakness? A CEO buying $12M while the stock is down 15% from its 30-day high is a much stronger signal than     
+  buying at all-time highs.                           
+                                                                                                                                                                                                        
+  3. RSI Score — Also already built. Buying when RSI is oversold (<30) or selling when overbought (>70) adds context. A contrarian insider trade against momentum is more informative.                  
+                                                                                                                                                                                                        
+  4. Composite Score — Weighted combination of all components. Something like:                                                                                                                          
+  - Cluster: 0.30 (collective signal)                                                                                                                                                                   
+  - Conviction: 0.35 (individual signal — this is what catches the Oscar Health trade)
+  - Dip: 0.20 (price context)                                                                                                                                                                           
+  - RSI: 0.15 (momentum context)                      
+                                                                                                                                                                                                        
+  The conviction score is the missing piece that would differentiate these two filings. The INDI trade is $14k on a $400k+ position (~3%) — low conviction. The OSCR trade is $12M — massive conviction
+  regardless of cluster activity.                                                                                                                                                                       
+                                                      
+  Dip and RSI require the Alpha Vantage API calls though, so they'd add latency to the scoring. Want me to start with conviction since it's purely derived from data we already have, and then layer in 
+  dip/RSI after?

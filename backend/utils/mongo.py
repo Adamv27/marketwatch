@@ -36,5 +36,9 @@ def get_all_filings() -> list[dict]:
     return list(db.filings.find().sort('accepted_date', -1))
 
 
-def get_filings_by_ticker(ticker: str) -> list[dict]:
-    return list(db.filings.find({'primary_document.trading_symbol': ticker}).sort('accepted_date', -1))
+def get_filings_by_ticker(ticker: str, days: int | None = None) -> list[dict]:
+    query = {'primary_document.trading_symbol': ticker}
+    if days is not None:
+        from datetime import datetime, timedelta
+        query['accepted_date'] = {'$gte': datetime.utcnow() - timedelta(days=days)}
+    return list(db.filings.find(query).sort('accepted_date', -1))

@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify, request
-from config import config
+from config import Config, config
 
 controls_bp = Blueprint('controls', __name__)
 
@@ -77,3 +77,52 @@ def set_min_transaction_value():
     data = request.get_json()
     config.MIN_TRANSACTION_VALUE = max(0, int(data.get('value', 5000)))
     return jsonify({'value': config.MIN_TRANSACTION_VALUE})
+
+
+OWNERSHIP_TITLES = {
+    'ceo': 'CEO',
+    'cfo': 'CFO',
+    'president': 'President',
+    'coo': 'COO',
+    'cto': 'CTO',
+    'vp': 'VP',
+    'director': 'Director',
+    'tenpercentowner': '10% Owner',
+    'other': 'Other',
+}
+
+
+DEFAULT_OWNERSHIP_SCORES = Config().OWNERSHIP_SCORES
+
+
+@controls_bp.route('/controls/ownership-scores', methods=['GET'])
+def get_ownership_scores():
+    return jsonify({
+        'titles': OWNERSHIP_TITLES,
+        'scores': config.OWNERSHIP_SCORES,
+        'defaults': DEFAULT_OWNERSHIP_SCORES,
+    })
+
+
+@controls_bp.route('/controls/ownership-scores', methods=['PUT'])
+def set_ownership_scores():
+    data = request.get_json()
+    scores = data.get('scores', {})
+    config.OWNERSHIP_SCORES = {
+        k: max(0.0, min(1.0, float(v)))
+        for k, v in scores.items()
+        if k in OWNERSHIP_TITLES
+    }
+    return jsonify({'scores': config.OWNERSHIP_SCORES})
+
+
+@controls_bp.route('/controls/scoring-window', methods=['GET'])
+def get_scoring_window():
+    return jsonify({'value': config.SCORING_WINDOW})
+
+
+@controls_bp.route('/controls/scoring-window', methods=['PUT'])
+def set_scoring_window():
+    data = request.get_json()
+    config.SCORING_WINDOW = max(1, int(data.get('value', 30)))
+    return jsonify({'value': config.SCORING_WINDOW})

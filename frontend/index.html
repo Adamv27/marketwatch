@@ -53,6 +53,19 @@
             </div>
             <div class="controls-section">
                 <h3>Scoring</h3>
+                <div class="control-group">
+                    <label class="control-label">Scoring Window</label>
+                    <div class="slider-row">
+                        <input type="range" id="scoring-window" min="1" max="90" step="1" value="30">
+                        <span id="scoring-window-display">30 days</span>
+                    </div>
+                    <p class="control-note">Number of days back to pull filings when calculating scores.</p>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">Ownership Scores</label>
+                    <p class="control-note">Weight given to each insider role when calculating cluster quality.</p>
+                    <div id="ownership-score-sliders"></div>
+                </div>
             </div>
         </section>
 
