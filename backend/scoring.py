@@ -1,8 +1,7 @@
 import logging
 import math
 import requests
-import finnhub;
-import os;
+import os
 import time
 from collections import Counter
 from datetime import datetime, timedelta
@@ -14,8 +13,6 @@ from config import config
 _log = logging.getLogger(__name__)
 
 
-finnhub_API_Key = os.getenv('matt_API_Key')
-finnhub_client_MVD = finnhub.Client(api_key=finnhub_API_Key)
 alpha_vantage_key = os.getenv('aplha_vantage_key')
 
 def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> list[float]:
