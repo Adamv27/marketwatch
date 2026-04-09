@@ -307,8 +307,10 @@ def calculate_cluster_score(filing: FilingData, peer_filings: list[FilingData] |
 
 
 def score_filing(filing: FilingData, peer_filings: list[FilingData] | None = None) -> dict:
+    direction = determine_direction(filing)
     return {
-        'direction': determine_direction(filing),
+        'direction': direction,
         'cluster': calculate_cluster_score(filing, peer_filings),
         'conviction': calculate_conviction_score(filing),
+        'dip': calculate_dip_score(filing) if direction == 'P' else None,
     }

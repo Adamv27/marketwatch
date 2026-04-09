@@ -47,10 +47,10 @@ def get_cached_prices(ticker: str) -> dict[str, dict] | None:
 
 
 def store_cached_prices(ticker: str, time_series: dict[str, dict]):
-    from datetime import datetime
+    from datetime import datetime, timezone
     db.price_cache.update_one(
         {'ticker': ticker},
-        {'$set': {'time_series': time_series, 'fetched_at': datetime.now(datetime.timezone.utc)}},
+        {'$set': {'time_series': time_series, 'fetched_at': datetime.now(timezone.utc)}},
         upsert=True,
     )
 
@@ -72,6 +72,6 @@ def get_all_filings() -> list[FilingData]:
 def get_filings_by_ticker(ticker: str, days: int | None = None) -> list[FilingData]:
     query = {'primary_document.trading_symbol': ticker}
     if days is not None:
-        from datetime import datetime, timedelta
-        query['accepted_date'] = {'$gte': datetime.now(datetime.timezone.utc) - timedelta(days=days)}
+        from datetime import datetime, timedelta, timezone
+        query['accepted_date'] = {'$gte': datetime.now(timezone.utc) - timedelta(days=days)}
     return [_doc_to_model(doc) for doc in db.filings.find(query).sort('accepted_date', -1)]
