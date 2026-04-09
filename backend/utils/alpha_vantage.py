@@ -1,3 +1,4 @@
+import itertools
 import os
 import requests
 from datetime import datetime
@@ -6,7 +7,12 @@ from functools import lru_cache
 from backend.utils.mongo import get_cached_prices, store_cached_prices
 
 
-alpha_vantage_key = os.getenv('ALPHA_VANTAGE_API_KEY')
+_api_keys = [k.strip() for k in os.getenv('ALPHA_VANTAGE_API_KEY', '').split(',') if k.strip()]
+_key_cycle = itertools.cycle(_api_keys) if _api_keys else None
+
+
+def _next_key() -> str:
+    return next(_key_cycle)
 
 
 @lru_cache(maxsize=128)
@@ -15,12 +21,15 @@ def _fetch_daily_series(ticker: str) -> dict[str, dict]:
         if cached is not None:
             return cached
 
+        if _key_cycle is None:
+            return {}
+
         url = 'https://www.alphavantage.co/query'
         params = {
             'function': 'TIME_SERIES_DAILY',
             'symbol': ticker,
             'outputsize': 'compact',
-            'apikey': alpha_vantage_key
+            'apikey': _next_key(),
         }
 
         response = requests.get(url, params=params, timeout=10)
@@ -57,5 +66,6 @@ def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> l
 if __name__ == '__main__':
     from dotenv import load_dotenv
     load_dotenv()
-    alpha_vantage_key = os.getenv('ALPHA_VANTAGE_API_KEY')
+    _api_keys = [k.strip() for k in os.getenv('ALPHA_VANTAGE_API_KEY', '').split(',') if k.strip()]
+    _key_cycle = itertools.cycle(_api_keys) if _api_keys else None
     print(get_past_closes('AAPL', datetime.now(), lookback=30))
