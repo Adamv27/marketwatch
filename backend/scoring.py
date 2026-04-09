@@ -192,6 +192,9 @@ def calculate_conviction_score(filing: dict) -> dict:
         effective_ratio = ratio * (1 + ownership_score)
         score = round(1 - math.exp(-config.CONVICTION_DECAY * effective_ratio), 3)
 
+    volume_dampener = min(dollar_volume / config.CONVICTION_VOLUME_BASELINE, 1.0)
+    score = round(score * volume_dampener, 3)
+
     return {
         'score': score,
         'dollar_volume': round(dollar_volume, 2),

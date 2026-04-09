@@ -301,33 +301,36 @@ def test_score_filing_wraps_cluster():
 # calculate_conviction_score
 
 def test_conviction_basic_purchase():
-    # 1000 shares at $50, 5000 after → prior = 4000, ratio = 50k/200k = 0.25
-    # director ownership_score = 0.40, effective_ratio = 0.25 * 1.40 = 0.35
-    f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=50.0, shares_owned_following=5000)])
+    # 2000 shares at $100, 5000 after → prior = 3000, ratio = 200k/300k = 0.667
+    # director ownership_score = 0.40, effective_ratio = 0.667 * 1.40 = 0.933
+    # volume = $200k → dampener = 1.0
+    f = make_filing_dict(transactions=[make_transaction("P", shares=2000, price=100.0, shares_owned_following=5000)])
     result = calculate_conviction_score(f)
-    assert result['shares_before'] == 4000.0
-    assert result['dollar_volume'] == 50_000.0
-    assert result['prior_position_value'] == 200_000.0
-    assert result['ratio'] == 0.25
+    assert result['shares_before'] == 3000.0
+    assert result['dollar_volume'] == 200_000.0
+    assert result['prior_position_value'] == 300_000.0
+    assert result['ratio'] == 0.6667
     assert result['ownership_score'] == 0.40
-    assert 0.5 < result['score'] < 0.7
+    assert 0.9 < result['score'] < 1.0
 
 
 def test_conviction_basic_sale():
-    # Sell 1000 shares at $50, 4000 remaining → prior = 5000, ratio = 50k/250k = 0.2
-    # director ownership_score = 0.40, effective_ratio = 0.2 * 1.40 = 0.28
-    f = make_filing_dict(transactions=[make_transaction("S", shares=1000, price=50.0, shares_owned_following=4000)])
+    # Sell 2000 shares at $100, 4000 remaining → prior = 6000, ratio = 200k/600k = 0.333
+    # director ownership_score = 0.40, effective_ratio = 0.333 * 1.40 = 0.467
+    # volume = $200k → dampener = 1.0
+    f = make_filing_dict(transactions=[make_transaction("S", shares=2000, price=100.0, shares_owned_following=4000)])
     result = calculate_conviction_score(f)
-    assert result['shares_before'] == 5000.0
-    assert result['dollar_volume'] == 50_000.0
-    assert result['prior_position_value'] == 250_000.0
-    assert result['ratio'] == 0.2
-    assert 0.4 < result['score'] < 0.6
+    assert result['shares_before'] == 6000.0
+    assert result['dollar_volume'] == 200_000.0
+    assert result['prior_position_value'] == 600_000.0
+    assert result['ratio'] == 0.3333
+    assert 0.7 < result['score'] < 0.9
 
 
 def test_conviction_first_time_buyer():
-    # Buy 1000 shares at $50 ($50k >= MIN_TRANSACTION_VALUE), own 1000 after → prior = 0 → max conviction
-    f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=50.0, shares_owned_following=1000)])
+    # Buy 2000 shares at $100 ($200k >= MIN_TRANSACTION_VALUE), own 2000 after → prior = 0 → max conviction
+    # volume = $200k → dampener = 1.0
+    f = make_filing_dict(transactions=[make_transaction("P", shares=2000, price=100.0, shares_owned_following=2000)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 0.0
     assert result['score'] == 1.0
@@ -348,6 +351,15 @@ def test_conviction_complete_liquidation():
     assert result['shares_before'] == 5000.0
     assert result['ratio'] == 1.0
     assert result['score'] > 0.9
+
+
+def test_conviction_small_liquidation_dampened():
+    # Sell 2887 shares at $17.22 (~$49.7K volume), own 0 after → full liquidation but small dollar amount
+    # Without dampener this would score >0.9; dampener scales by ~49700/100000 ≈ 0.497
+    f = make_filing_dict(transactions=[make_transaction("S", shares=2887, price=17.22, shares_owned_following=0)])
+    result = calculate_conviction_score(f)
+    assert result['ratio'] == 1.0
+    assert result['score'] < 0.6
 
 
 def test_conviction_no_direction():
