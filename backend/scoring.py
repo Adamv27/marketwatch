@@ -34,13 +34,18 @@ def calculate_dip_score(filing: FilingData) -> float:
 def calculate_ownership_score(title:str) -> float:
     return config.OWNERSHIP_SCORES.get(title, config.OWNERSHIP_SCORES.get('other', 0.0))
 
-def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float:
-    #track price changes over past 14 days
-    #cacluclate daily price change\
+def calculate_rsi(filing: FilingData, period: int = 14) -> float | None:
+    ticker = filing.primary_document.trading_symbol
+    filing_date = _earliest_transaction_date(filing)
+    if filing_date is None:
+        return None
 
     past_14 = get_past_closes(ticker, filing_date, lookback=period + 1)
 
-    #RSI calculated using wilder smoothing,
+    if len(past_14) < period + 1:
+        return None
+
+    #RSI calculated using SMA,
     # find first average gain = mean of first N gains
     #first average loss = mean of first N losses
     #then for each subsuqeuent day
@@ -313,4 +318,5 @@ def score_filing(filing: FilingData, peer_filings: list[FilingData] | None = Non
         'cluster': calculate_cluster_score(filing, peer_filings),
         'conviction': calculate_conviction_score(filing),
         'dip': calculate_dip_score(filing) if direction == 'P' else None,
+        'rsi': calculate_rsi(filing),
     }

@@ -268,6 +268,16 @@ function renderScoreContent(container, scores) {
                 <div><span class="detail-label">Drop from 30-day high at time of purchase</span></div>
             </div>
         </div>` : ''}
+        ${scores.rsi != null ? `
+        <div class="score-summary">
+            <div class="score-main">
+                <span class="score-value">${scores.rsi.toFixed(2)}</span>
+                <span class="score-label">RSI (14-day)</span>
+            </div>
+            <div class="score-components">
+                <div><span class="detail-label">${scores.rsi < 30 ? 'Oversold' : scores.rsi > 70 ? 'Overbought' : 'Neutral'}</span></div>
+            </div>
+        </div>` : ''}
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${cv.score.toFixed(3)}</span>
