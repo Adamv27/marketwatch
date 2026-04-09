@@ -1,9 +1,9 @@
 import logging
 import math
-from datetime import datetime, timedelta
+from datetime import datetime 
 
 from backend.utils.alpha_vantage import get_past_closes
-from backend.models import FilingData, NonDerivativeTransaction
+from backend.models import FilingData 
 from backend.utils.mongo import get_filings_by_ticker
 from config import config
 
@@ -11,7 +11,12 @@ from config import config
 _log = logging.getLogger(__name__)
 
 
-def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
+def calculate_dip_score(filing: FilingData) -> float:
+    ticker = filing.primary_document.trading_symbol
+    filing_date = _earliest_transaction_date(filing)
+    if filing_date is None:
+        return 0.0
+
     prior_closes = get_past_closes(ticker, filing_date, lookback=31)
 
     if not prior_closes:

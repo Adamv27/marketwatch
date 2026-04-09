@@ -200,7 +200,7 @@ function renderFilingDetail(f) {
     const scoreOpen = scoredFilings.has(filingKey);
     sections.push(`
         <div class="detail-section">
-            <button class="score-btn" data-filing-key="${filingKey}" onclick="toggleScoreDetail(this, ${JSON.stringify(f.scores).replace(/"/g, '&quot;')})">${scoreOpen ? 'Hide Score' : 'Show Score'}</button>
+            <button class="score-btn" data-filing-key="${filingKey}" onclick="toggleScoreDetail(this)">${scoreOpen ? 'Hide Score' : 'Show Score'}</button>
             <div class="score-detail" style="display:${scoreOpen ? 'block' : 'none'};"></div>
         </div>
     `);
@@ -215,7 +215,7 @@ function renderFilingDetail(f) {
     return sections.join('');
 }
 
-function toggleScoreDetail(btn, scores) {
+async function toggleScoreDetail(btn) {
     const container = btn.nextElementSibling;
     const key = btn.dataset.filingKey;
     const isOpen = container.style.display !== 'none';
@@ -228,7 +228,14 @@ function toggleScoreDetail(btn, scores) {
     container.style.display = 'block';
     btn.textContent = 'Hide Score';
     scoredFilings.add(key);
-    renderScoreContent(container, scores);
+    container.innerHTML = '<p>Loading scores...</p>';
+    try {
+        const res = await fetch(`${API_URL}/filings/score?data_url=${encodeURIComponent(key)}`);
+        const scores = await res.json();
+        renderScoreContent(container, scores);
+    } catch (err) {
+        container.innerHTML = `<p class="error">Failed to load scores: ${err.message}</p>`;
+    }
 }
 
 function renderScoreContent(container, scores) {
@@ -358,12 +365,17 @@ function renderFilings(filings) {
     });
 
     // Restore score detail content for panels that were open before refresh
-    table.querySelectorAll('.score-btn').forEach(btn => {
+    table.querySelectorAll('.score-btn').forEach(async btn => {
         if (scoredFilings.has(btn.dataset.filingKey)) {
             const key = btn.dataset.filingKey;
-            const filing = filings.find(f => f.primary_document.data_url === key);
-            if (filing) {
-                renderScoreContent(btn.nextElementSibling, filing.scores);
+            const container = btn.nextElementSibling;
+            container.innerHTML = '<p>Loading scores...</p>';
+            try {
+                const res = await fetch(`${API_URL}/filings/score?data_url=${encodeURIComponent(key)}`);
+                const scores = await res.json();
+                renderScoreContent(container, scores);
+            } catch (err) {
+                container.innerHTML = `<p class="error">Failed to load scores: ${err.message}</p>`;
             }
         }
     });

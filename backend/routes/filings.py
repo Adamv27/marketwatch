@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from backend.utils.errors import handle_exceptions
 from backend.scoring import score_filing
 from backend import scraper_loop
@@ -13,19 +13,25 @@ filings_bp = Blueprint('filings', __name__)
 def get_stored_filings():
     from backend.utils.mongo import get_all_filings
     filings = get_all_filings()
+    return jsonify([f.model_dump() for f in filings])
 
-    by_ticker = defaultdict(list)
-    for f in filings:
-        by_ticker[f.primary_document.trading_symbol].append(f)
 
-    results = []
-    for f in filings:
-        ticker = f.primary_document.trading_symbol
-        data = f.model_dump()
-        data['scores'] = score_filing(f, peer_filings=by_ticker[ticker])
-        results.append(data)
+@filings_bp.route('/filings/score', methods=['GET'])
+@handle_exceptions
+def get_filing_score():
+    from backend.utils.mongo import get_all_filings
+    data_url = request.args.get('data_url')
+    if not data_url:
+        return jsonify({'error': 'data_url parameter required'}), 400
 
-    return jsonify(results)
+    filings = get_all_filings()
+    filing = next((f for f in filings if f.primary_document.data_url == data_url), None)
+    if filing is None:
+        return jsonify({'error': 'filing not found'}), 404
+
+    ticker = filing.primary_document.trading_symbol
+    peers = [f for f in filings if f.primary_document.trading_symbol == ticker]
+    return jsonify(score_filing(filing, peer_filings=peers))
 
 
 @filings_bp.route('/filings/start', methods=['POST'])
