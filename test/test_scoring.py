@@ -22,15 +22,15 @@ def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0,
     )
 
 
-def make_filing_dict(
+def make_filing(
     cik: str = "0000000001",
     name: str = "Test Owner",
     role: str = "director",
     ticker: str = "TEST",
     transactions: list[NonDerivativeTransaction] | None = None,
     accepted_date: datetime | None = None,
-) -> dict:
-    filing = FilingData(
+) -> FilingData:
+    return FilingData(
         owner=OwnerData(company_conformed_name=name, cik=cik, organization_name=""),
         company=CompanyData(company_conformed_name="Test Co", cik="0000000002", organization_name="", standard_industrial_classification=""),
         primary_document=PrimaryDocument(
@@ -44,44 +44,43 @@ def make_filing_dict(
         ),
         accepted_date=accepted_date or datetime.now(),
     )
-    return filing.model_dump()
 
 
 # determine_direction
 
 def test_direction_purchase():
-    f = make_filing_dict(transactions=[make_transaction("P")])
+    f = make_filing(transactions=[make_transaction("P")])
     assert determine_direction(f) == "P"
 
 
 def test_direction_sale():
-    f = make_filing_dict(transactions=[make_transaction("S")])
+    f = make_filing(transactions=[make_transaction("S")])
     assert determine_direction(f) == "S"
 
 
 def test_direction_majority_wins():
-    f = make_filing_dict(transactions=[make_transaction("P"), make_transaction("P"), make_transaction("S")])
+    f = make_filing(transactions=[make_transaction("P"), make_transaction("P"), make_transaction("S")])
     assert determine_direction(f) == "P"
 
 
 def test_direction_tie_returns_none():
-    f = make_filing_dict(transactions=[make_transaction("P"), make_transaction("S")])
+    f = make_filing(transactions=[make_transaction("P"), make_transaction("S")])
     assert determine_direction(f) is None
 
 
 def test_direction_no_ps_transactions():
-    f = make_filing_dict(transactions=[make_transaction("M")])
+    f = make_filing(transactions=[make_transaction("M")])
     assert determine_direction(f) is None
 
 
 def test_direction_ignores_non_ps_codes():
-    f = make_filing_dict(transactions=[make_transaction("P"), make_transaction("M"), make_transaction("M")])
+    f = make_filing(transactions=[make_transaction("P"), make_transaction("M"), make_transaction("M")])
     assert determine_direction(f) == "P"
 
 
 def test_direction_uses_volume_not_count():
     # 1 large buy outweighs 2 small sells
-    f = make_filing_dict(transactions=[
+    f = make_filing(transactions=[
         make_transaction("P", shares=5000, price=50.0),
         make_transaction("S", shares=5, price=50.0),
         make_transaction("S", shares=5, price=50.0),
@@ -92,7 +91,7 @@ def test_direction_uses_volume_not_count():
 # calculate_cluster_score
 
 def test_single_insider_cluster():
-    f = make_filing_dict(role="ceo")
+    f = make_filing(role="ceo")
     result = calculate_cluster_score(f, peer_filings=[f])
     assert result['aligned_insiders'] == 1
     # Single insider gets neutral velocity (1.0), score = breadth × quality
@@ -101,9 +100,9 @@ def test_single_insider_cluster():
 
 
 def test_cluster_multiple_distinct_insiders():
-    f1 = make_filing_dict(cik="001", name="A", role="ceo")
-    f2 = make_filing_dict(cik="002", name="B", role="cfo")
-    f3 = make_filing_dict(cik="003", name="C", role="director")
+    f1 = make_filing(cik="001", name="A", role="ceo")
+    f2 = make_filing(cik="002", name="B", role="cfo")
+    f3 = make_filing(cik="003", name="C", role="director")
 
     result = calculate_cluster_score(f1, peer_filings=[f1, f2, f3])
     assert result['aligned_insiders'] == 3
@@ -111,16 +110,16 @@ def test_cluster_multiple_distinct_insiders():
 
 
 def test_cluster_deduplicates_by_cik():
-    f1 = make_filing_dict(cik="001", name="A", role="ceo")
-    f2 = make_filing_dict(cik="001", name="A", role="ceo")
+    f1 = make_filing(cik="001", name="A", role="ceo")
+    f2 = make_filing(cik="001", name="A", role="ceo")
 
     result = calculate_cluster_score(f1, peer_filings=[f1, f2])
     assert result['aligned_insiders'] == 1
 
 
 def test_cluster_opposite_direction_weakens_score():
-    buyer = make_filing_dict(cik="001", name="Buyer", role="director", transactions=[make_transaction("P")])
-    seller = make_filing_dict(cik="002", name="Seller", role="ceo", transactions=[make_transaction("S")])
+    buyer = make_filing(cik="001", name="Buyer", role="director", transactions=[make_transaction("P")])
+    seller = make_filing(cik="002", name="Seller", role="ceo", transactions=[make_transaction("S")])
 
     result = calculate_cluster_score(buyer, peer_filings=[buyer, seller])
     assert result['aligned_insiders'] == 1
@@ -130,9 +129,9 @@ def test_cluster_opposite_direction_weakens_score():
 
 
 def test_cluster_opposed_insider_drags_score_below_no_opposition():
-    buyers_only = [make_filing_dict(cik=f"b{i}", role="director") for i in range(3)]
+    buyers_only = [make_filing(cik=f"b{i}", role="director") for i in range(3)]
     buyers_with_seller = buyers_only + [
-        make_filing_dict(cik="s1", role="ceo", transactions=[make_transaction("S")])
+        make_filing(cik="s1", role="ceo", transactions=[make_transaction("S")])
     ]
 
     score_clean = calculate_cluster_score(buyers_only[0], peer_filings=buyers_only)['score']
@@ -143,16 +142,16 @@ def test_cluster_opposed_insider_drags_score_below_no_opposition():
 def test_cluster_small_opposing_volume_barely_affects_score():
     # 3 directors each buy $50k, 1 VP sells $500 — VP's opposition is negligible
     big_buyers = [
-        make_filing_dict(cik=f"b{i}", role="director", transactions=[make_transaction("P", shares=1000, price=50.0)])
+        make_filing(cik=f"b{i}", role="director", transactions=[make_transaction("P", shares=1000, price=50.0)])
         for i in range(3)
     ]
-    tiny_seller = make_filing_dict(cik="s1", role="vp", transactions=[make_transaction("S", shares=100, price=5.0)])
+    tiny_seller = make_filing(cik="s1", role="vp", transactions=[make_transaction("S", shares=100, price=5.0)])
 
     score_clean = calculate_cluster_score(big_buyers[0], peer_filings=big_buyers)['score']
     score_with_tiny_sell = calculate_cluster_score(big_buyers[0], peer_filings=big_buyers + [tiny_seller])['score']
 
     # The tiny sell should barely move the score compared to a same-volume seller
-    big_seller = make_filing_dict(cik="s2", role="vp", transactions=[make_transaction("S", shares=1000, price=50.0)])
+    big_seller = make_filing(cik="s2", role="vp", transactions=[make_transaction("S", shares=1000, price=50.0)])
     score_with_big_sell = calculate_cluster_score(big_buyers[0], peer_filings=big_buyers + [big_seller])['score']
 
     assert score_with_tiny_sell > score_with_big_sell
@@ -161,9 +160,9 @@ def test_cluster_small_opposing_volume_barely_affects_score():
 
 def test_cluster_filing_always_counts_itself():
     # CEO buys 50k shares, but all 3 peers sold — filing's own insider still counts
-    ceo_buyer = make_filing_dict(cik="ceo1", role="ceo", transactions=[make_transaction("P", shares=50000, price=10.0)])
+    ceo_buyer = make_filing(cik="ceo1", role="ceo", transactions=[make_transaction("P", shares=50000, price=10.0)])
     sellers = [
-        make_filing_dict(cik=f"s{i}", role="director", transactions=[make_transaction("S", shares=1000, price=10.0)])
+        make_filing(cik=f"s{i}", role="director", transactions=[make_transaction("S", shares=1000, price=10.0)])
         for i in range(3)
     ]
 
@@ -177,15 +176,15 @@ def test_cluster_filing_always_counts_itself():
 
 
 def test_cluster_no_direction_returns_zero():
-    f = make_filing_dict(transactions=[make_transaction("M")])
+    f = make_filing(transactions=[make_transaction("M")])
     result = calculate_cluster_score(f, peer_filings=[f])
     assert result['score'] == 0.0
     assert result['aligned_insiders'] == 0
 
 
 def test_cluster_ceo_higher_quality_than_directors():
-    ceos = [make_filing_dict(cik=f"c{i}", role="ceo") for i in range(3)]
-    dirs = [make_filing_dict(cik=f"d{i}", role="director") for i in range(3)]
+    ceos = [make_filing(cik=f"c{i}", role="ceo") for i in range(3)]
+    dirs = [make_filing(cik=f"d{i}", role="director") for i in range(3)]
 
     ceo_result = calculate_cluster_score(ceos[0], peer_filings=ceos)
     dir_result = calculate_cluster_score(dirs[0], peer_filings=dirs)
@@ -195,7 +194,7 @@ def test_cluster_ceo_higher_quality_than_directors():
 
 
 def test_cluster_cap_saturates_breadth():
-    filings = [make_filing_dict(cik=f"c{i}", role="ceo") for i in range(6)]
+    filings = [make_filing(cik=f"c{i}", role="ceo") for i in range(6)]
     result = calculate_cluster_score(filings[0], peer_filings=filings)
 
     # net_count = 6, breadth capped at 1.0 (6 > CLUSTER_CAP of 3)
@@ -207,8 +206,8 @@ def test_cluster_cap_saturates_breadth():
 
 def test_cluster_volume_weight():
     # Equal roles but different volumes — the one with more volume dominates weighted_sum
-    small = make_filing_dict(cik="001", role="ceo", transactions=[make_transaction("P", shares=100, price=10.0)])
-    big = make_filing_dict(cik="002", role="ceo", transactions=[make_transaction("P", shares=10000, price=10.0)])
+    small = make_filing(cik="001", role="ceo", transactions=[make_transaction("P", shares=100, price=10.0)])
+    big = make_filing(cik="002", role="ceo", transactions=[make_transaction("P", shares=10000, price=10.0)])
 
     result = calculate_cluster_score(small, peer_filings=[small, big])
     # big has 100x the volume, so it dominates the weighted_sum
@@ -268,14 +267,14 @@ def test_velocity_old_trades_contribute_little():
 def test_velocity_boosts_cluster_score():
     now = datetime(2026, 4, 8)
     recent_filings = [
-        make_filing_dict(
+        make_filing(
             cik=f"r{i}", role="director",
             transactions=[make_transaction(transaction_date=(now - timedelta(days=i)).strftime('%Y-%m-%d'))],
         )
         for i in range(3)
     ]
     spread_filings = [
-        make_filing_dict(
+        make_filing(
             cik=f"s{i}", role="director",
             transactions=[make_transaction(transaction_date=(now - timedelta(days=i * 10)).strftime('%Y-%m-%d'))],
         )
@@ -290,7 +289,7 @@ def test_velocity_boosts_cluster_score():
 # score_filing
 
 def test_score_filing_wraps_cluster():
-    f = make_filing_dict(role="ceo", transactions=[make_transaction("P")])
+    f = make_filing(role="ceo", transactions=[make_transaction("P")])
     result = score_filing(f, peer_filings=[f])
     assert result['direction'] == "P"
     assert 'cluster' in result
@@ -304,7 +303,7 @@ def test_conviction_basic_purchase():
     # 2000 shares at $100, 5000 after → prior = 3000, ratio = 200k/300k = 0.667
     # director ownership_score = 0.40, effective_ratio = 0.667 * 1.40 = 0.933
     # volume = $200k → dampener = 1.0
-    f = make_filing_dict(transactions=[make_transaction("P", shares=2000, price=100.0, shares_owned_following=5000)])
+    f = make_filing(transactions=[make_transaction("P", shares=2000, price=100.0, shares_owned_following=5000)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 3000.0
     assert result['dollar_volume'] == 200_000.0
@@ -318,7 +317,7 @@ def test_conviction_basic_sale():
     # Sell 2000 shares at $100, 4000 remaining → prior = 6000, ratio = 200k/600k = 0.333
     # director ownership_score = 0.40, effective_ratio = 0.333 * 1.40 = 0.467
     # volume = $200k → dampener = 1.0
-    f = make_filing_dict(transactions=[make_transaction("S", shares=2000, price=100.0, shares_owned_following=4000)])
+    f = make_filing(transactions=[make_transaction("S", shares=2000, price=100.0, shares_owned_following=4000)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 6000.0
     assert result['dollar_volume'] == 200_000.0
@@ -330,7 +329,7 @@ def test_conviction_basic_sale():
 def test_conviction_first_time_buyer():
     # Buy 2000 shares at $100 ($200k >= MIN_TRANSACTION_VALUE), own 2000 after → prior = 0 → max conviction
     # volume = $200k → dampener = 1.0
-    f = make_filing_dict(transactions=[make_transaction("P", shares=2000, price=100.0, shares_owned_following=2000)])
+    f = make_filing(transactions=[make_transaction("P", shares=2000, price=100.0, shares_owned_following=2000)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 0.0
     assert result['score'] == 1.0
@@ -338,7 +337,7 @@ def test_conviction_first_time_buyer():
 
 def test_conviction_first_time_buyer_below_threshold():
     # Buy 10 shares at $1 ($10 < MIN_TRANSACTION_VALUE) → new position but too small to be meaningful
-    f = make_filing_dict(transactions=[make_transaction("P", shares=10, price=1.0, shares_owned_following=10)])
+    f = make_filing(transactions=[make_transaction("P", shares=10, price=1.0, shares_owned_following=10)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 0.0
     assert result['score'] == 0.0
@@ -346,7 +345,7 @@ def test_conviction_first_time_buyer_below_threshold():
 
 def test_conviction_complete_liquidation():
     # Sell 5000 shares, own 0 after → prior = 5000, ratio = 1.0
-    f = make_filing_dict(transactions=[make_transaction("S", shares=5000, price=50.0, shares_owned_following=0)])
+    f = make_filing(transactions=[make_transaction("S", shares=5000, price=50.0, shares_owned_following=0)])
     result = calculate_conviction_score(f)
     assert result['shares_before'] == 5000.0
     assert result['ratio'] == 1.0
@@ -356,20 +355,20 @@ def test_conviction_complete_liquidation():
 def test_conviction_small_liquidation_dampened():
     # Sell 2887 shares at $17.22 (~$49.7K volume), own 0 after → full liquidation but small dollar amount
     # Without dampener this would score >0.9; dampener scales by ~49700/100000 ≈ 0.497
-    f = make_filing_dict(transactions=[make_transaction("S", shares=2887, price=17.22, shares_owned_following=0)])
+    f = make_filing(transactions=[make_transaction("S", shares=2887, price=17.22, shares_owned_following=0)])
     result = calculate_conviction_score(f)
     assert result['ratio'] == 1.0
     assert result['score'] < 0.6
 
 
 def test_conviction_no_direction():
-    f = make_filing_dict(transactions=[make_transaction("M")])
+    f = make_filing(transactions=[make_transaction("M")])
     result = calculate_conviction_score(f)
     assert result['score'] == 0.0
 
 
 def test_conviction_zero_price():
-    f = make_filing_dict(transactions=[make_transaction("P", shares=1000, price=0.0)])
+    f = make_filing(transactions=[make_transaction("P", shares=1000, price=0.0)])
     result = calculate_conviction_score(f)
     assert result['score'] == 0.0
 
@@ -381,7 +380,7 @@ def test_conviction_multiple_transactions():
         make_transaction("P", shares=500, price=40.0, shares_owned_following=5500),
         make_transaction("P", shares=500, price=60.0, shares_owned_following=6000),
     ]
-    f = make_filing_dict(transactions=txns)
+    f = make_filing(transactions=txns)
     result = calculate_conviction_score(f)
     assert result['vwap'] == 50.0
     assert result['shares_after'] == 6000.0
@@ -391,14 +390,14 @@ def test_conviction_multiple_transactions():
 
 def test_conviction_large_position_low_score():
     # Tiny trade: 100 shares at $10 on a 100,000-share position
-    f = make_filing_dict(transactions=[make_transaction("P", shares=100, price=10.0, shares_owned_following=100_000)])
+    f = make_filing(transactions=[make_transaction("P", shares=100, price=10.0, shares_owned_following=100_000)])
     result = calculate_conviction_score(f)
     # ratio = 1000 / (99900 * 10) = 0.001 → very low score
     assert result['score'] < 0.01
 
 
 def test_conviction_returns_supporting_data():
-    f = make_filing_dict(transactions=[make_transaction("P")])
+    f = make_filing(transactions=[make_transaction("P")])
     result = calculate_conviction_score(f)
     expected_keys = {'score', 'dollar_volume', 'prior_position_value', 'ratio', 'ownership_score', 'shares_before', 'shares_after', 'vwap'}
     assert set(result.keys()) == expected_keys
@@ -410,7 +409,7 @@ def test_conviction_out_of_order_transactions():
         make_transaction("P", shares=500, price=50.0, transaction_date="2026-04-06", shares_owned_following=5500),
         make_transaction("P", shares=500, price=50.0, transaction_date="2026-04-03", shares_owned_following=5000),
     ]
-    f = make_filing_dict(transactions=txns)
+    f = make_filing(transactions=txns)
     result = calculate_conviction_score(f)
     # Sorted by date, last is 2026-04-06 with 5500 shares after
     assert result['shares_after'] == 5500.0
@@ -419,13 +418,13 @@ def test_conviction_out_of_order_transactions():
 
 def test_conviction_ceo_scores_higher_than_director():
     txn = [make_transaction("P", shares=1000, price=50.0, shares_owned_following=5000)]
-    ceo = make_filing_dict(role="ceo", transactions=txn)
-    director = make_filing_dict(role="director", transactions=txn)
+    ceo = make_filing(role="ceo", transactions=txn)
+    director = make_filing(role="director", transactions=txn)
     assert calculate_conviction_score(ceo)['score'] > calculate_conviction_score(director)['score']
 
 
 def test_score_filing_includes_conviction():
-    f = make_filing_dict(role="ceo", transactions=[make_transaction("P")])
+    f = make_filing(role="ceo", transactions=[make_transaction("P")])
     result = score_filing(f, peer_filings=[f])
     assert 'conviction' in result
     assert result['conviction']['score'] > 0

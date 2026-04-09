@@ -2,7 +2,8 @@ import logging
 import math
 from datetime import datetime, timedelta
 
-from backend.alpha_vantage import get_past_closes
+from backend.utils.alpha_vantage import get_past_closes
+from backend.models import FilingData, NonDerivativeTransaction
 from backend.utils.mongo import get_filings_by_ticker
 from config import config
 
@@ -16,7 +17,7 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
     if not prior_closes:
         print('empty prior closes')
         return 0.0
-    
+
     filing_price = prior_closes[-1]
     prior_30 = prior_closes[:-1]
     high_30 = max(prior_30)
@@ -34,7 +35,7 @@ def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float
 
     past_14 = get_past_closes(ticker, filing_date, lookback=period + 1)
 
-    #RSI calculated using wilder smoothing, 
+    #RSI calculated using wilder smoothing,
     # find first average gain = mean of first N gains
     #first average loss = mean of first N losses
     #then for each subsuqeuent day
@@ -53,7 +54,7 @@ def calculate_rsi(ticker: str, filing_date: datetime, period: int = 14) -> float
     #first average gain/loss
     avg_gain = sum(gains_array[:period]) / period
     avg_loss = sum(losses_array[:period]) / period
-    
+
     #then do the wilder formula, the avg_gain or avg_loss from above
     for i in range(period, len(gains_array)):
         gain = gains_array[i]
@@ -78,20 +79,20 @@ def max_ownership_score():
     return max(config.OWNERSHIP_SCORES.values()) if config.OWNERSHIP_SCORES else 1.0
 
 
-def transaction_volume(filing: dict) -> float:
+def transaction_volume(filing: FilingData) -> float:
     return sum(
-        t['transaction_shares'] * t['transaction_price_per_share']
-        for t in filing['primary_document']['non_derivative_transactions']
-        if t['transaction_code'] in ('P', 'S')
+        t.transaction_shares * t.transaction_price_per_share
+        for t in filing.primary_document.non_derivative_transactions
+        if t.transaction_code in ('P', 'S')
     )
 
 
-def determine_direction(filing: dict) -> str | None:
+def determine_direction(filing: FilingData) -> str | None:
     volume = {'P': 0.0, 'S': 0.0}
-    for t in filing['primary_document']['non_derivative_transactions']:
-        code = t['transaction_code']
+    for t in filing.primary_document.non_derivative_transactions:
+        code = t.transaction_code
         if code in volume:
-            volume[code] += t['transaction_shares'] * t['transaction_price_per_share']
+            volume[code] += t.transaction_shares * t.transaction_price_per_share
     if volume['P'] == 0.0 and volume['S'] == 0.0:
         return None
     if volume['P'] == volume['S']:
@@ -99,7 +100,7 @@ def determine_direction(filing: dict) -> str | None:
     return 'P' if volume['P'] > volume['S'] else 'S'
 
 
-def calculate_conviction_score(filing: dict) -> dict:
+def calculate_conviction_score(filing: FilingData) -> dict:
     zero = {
         'score': 0.0,
         'dollar_volume': 0.0,
@@ -115,17 +116,17 @@ def calculate_conviction_score(filing: dict) -> dict:
         return zero
 
     txns = sorted(
-        (t for t in filing['primary_document']['non_derivative_transactions']
-         if t['transaction_code'] in ('P', 'S')),
-        key=lambda t: t['transaction_date'],
+        (t for t in filing.primary_document.non_derivative_transactions
+         if t.transaction_code in ('P', 'S')),
+        key=lambda t: t.transaction_date,
     )
     if not txns:
         return zero
 
     # Dominant-direction transactions for dollar volume and VWAP
-    dir_txns = [t for t in txns if t['transaction_code'] == direction]
-    dollar_volume = sum(t['transaction_shares'] * t['transaction_price_per_share'] for t in dir_txns)
-    dir_shares = sum(t['transaction_shares'] for t in dir_txns)
+    dir_txns = [t for t in txns if t.transaction_code == direction]
+    dollar_volume = sum(t.transaction_shares * t.transaction_price_per_share for t in dir_txns)
+    dir_shares = sum(t.transaction_shares for t in dir_txns)
 
     if dir_shares == 0 or dollar_volume == 0:
         return zero
@@ -134,17 +135,17 @@ def calculate_conviction_score(filing: dict) -> dict:
     vwap = dollar_volume / dir_shares
 
     # Chronologically last P/S transaction has the final shares_owned_following_transaction
-    shares_after = txns[-1]['shares_owned_following_transaction']
+    shares_after = txns[-1].shares_owned_following_transaction
 
     # Net share change across ALL P/S transactions in the filing
-    purchased = sum(t['transaction_shares'] for t in txns if t['transaction_code'] == 'P')
-    sold = sum(t['transaction_shares'] for t in txns if t['transaction_code'] == 'S')
+    purchased = sum(t.transaction_shares for t in txns if t.transaction_code == 'P')
+    sold = sum(t.transaction_shares for t in txns if t.transaction_code == 'S')
     net_change = purchased - sold
     shares_before = max(shares_after - net_change, 0.0)
 
     prior_position_value = shares_before * vwap
 
-    role = filing['primary_document']['owner_relationship']
+    role = filing.primary_document.owner_relationship
     ownership_score = calculate_ownership_score(role)
 
     if prior_position_value <= 0:
@@ -170,12 +171,12 @@ def calculate_conviction_score(filing: dict) -> dict:
     }
 
 
-def _earliest_transaction_date(filing: dict) -> datetime | None:
+def _earliest_transaction_date(filing: FilingData) -> datetime | None:
     dates = []
-    for t in filing['primary_document']['non_derivative_transactions']:
-        if t['transaction_code'] in ('P', 'S') and t.get('transaction_date'):
+    for t in filing.primary_document.non_derivative_transactions:
+        if t.transaction_code in ('P', 'S') and t.transaction_date:
             try:
-                dates.append(datetime.strptime(t['transaction_date'], '%Y-%m-%d'))
+                dates.append(datetime.strptime(t.transaction_date, '%Y-%m-%d'))
             except ValueError:
                 continue
     return min(dates) if dates else None
@@ -214,8 +215,8 @@ def calculate_cluster_velocity(aligned_insiders: list[dict], now: datetime) -> f
     return round(total / max_total, 3)
 
 
-def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None) -> dict:
-    ticker = filing['primary_document']['trading_symbol']
+def calculate_cluster_score(filing: FilingData, peer_filings: list[FilingData] | None = None) -> dict:
+    ticker = filing.primary_document.trading_symbol
     direction = determine_direction(filing)
 
     if direction is None:
@@ -231,13 +232,13 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
         peer_filings = get_filings_by_ticker(ticker, days=config.SCORING_WINDOW)
 
     # Always include the current filing's insider first
-    own_cik = filing['owner']['cik']
-    own_role = filing['primary_document']['owner_relationship']
+    own_cik = filing.owner.cik
+    own_role = filing.primary_document.owner_relationship
     own_volume = transaction_volume(filing)
     seen_ciks = {
         own_cik: {
             'cik': own_cik,
-            'name': filing['owner']['company_conformed_name'],
+            'name': filing.owner.company_conformed_name,
             'role': own_role,
             'direction': direction,
             'ownership_score': calculate_ownership_score(own_role),
@@ -250,14 +251,14 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
         peer_direction = determine_direction(peer)
         if peer_direction is None:
             continue
-        cik = peer['owner']['cik']
+        cik = peer.owner.cik
         if cik in seen_ciks:
             continue
-        role = peer['primary_document']['owner_relationship']
+        role = peer.primary_document.owner_relationship
         volume = transaction_volume(peer)
         seen_ciks[cik] = {
             'cik': cik,
-            'name': peer['owner']['company_conformed_name'],
+            'name': peer.owner.company_conformed_name,
             'role': role,
             'direction': peer_direction,
             'ownership_score': calculate_ownership_score(role),
@@ -300,7 +301,7 @@ def calculate_cluster_score(filing: dict, peer_filings: list[dict] | None = None
     }
 
 
-def score_filing(filing: dict, peer_filings: list[dict] | None = None) -> dict:
+def score_filing(filing: FilingData, peer_filings: list[FilingData] | None = None) -> dict:
     return {
         'direction': determine_direction(filing),
         'cluster': calculate_cluster_score(filing, peer_filings),

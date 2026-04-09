@@ -16,14 +16,16 @@ def get_stored_filings():
 
     by_ticker = defaultdict(list)
     for f in filings:
-        f.pop('_id', None)
-        by_ticker[f['primary_document']['trading_symbol']].append(f)
+        by_ticker[f.primary_document.trading_symbol].append(f)
 
+    results = []
     for f in filings:
-        ticker = f['primary_document']['trading_symbol']
-        f['scores'] = score_filing(f, peer_filings=by_ticker[ticker])
+        ticker = f.primary_document.trading_symbol
+        data = f.model_dump()
+        data['scores'] = score_filing(f, peer_filings=by_ticker[ticker])
+        results.append(data)
 
-    return jsonify(filings)
+    return jsonify(results)
 
 
 @filings_bp.route('/filings/start', methods=['POST'])

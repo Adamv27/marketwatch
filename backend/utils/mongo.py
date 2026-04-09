@@ -60,13 +60,18 @@ def store_filing_model(model: FilingData):
     db.filings.insert_one(model.model_dump())
 
 
-def get_all_filings() -> list[dict]:
-    return list(db.filings.find().sort('accepted_date', -1))
+def _doc_to_model(doc: dict) -> FilingData:
+    doc.pop('_id', None)
+    return FilingData(**doc)
 
 
-def get_filings_by_ticker(ticker: str, days: int | None = None) -> list[dict]:
+def get_all_filings() -> list[FilingData]:
+    return [_doc_to_model(doc) for doc in db.filings.find().sort('accepted_date', -1)]
+
+
+def get_filings_by_ticker(ticker: str, days: int | None = None) -> list[FilingData]:
     query = {'primary_document.trading_symbol': ticker}
     if days is not None:
         from datetime import datetime, timedelta
         query['accepted_date'] = {'$gte': datetime.now(datetime.timezone.utc) - timedelta(days=days)}
-    return list(db.filings.find(query).sort('accepted_date', -1))
+    return [_doc_to_model(doc) for doc in db.filings.find(query).sort('accepted_date', -1)]
