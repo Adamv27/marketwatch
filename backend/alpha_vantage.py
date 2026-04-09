@@ -46,8 +46,8 @@ def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> l
             if date.date() <= filing_date.date():
                 filing_index = i
 
-        slice_end = filing_index + lookback
-        selected = price_data[filing_index:slice_end]
+        slice_start = max(filing_index - lookback + 1, 0)
+        selected = price_data[slice_start:filing_index + 1]
         return [close for _, close in selected]
 
 

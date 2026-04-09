@@ -17,8 +17,8 @@ def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
         print('empty prior closes')
         return 0.0
     
-    filing_price = prior_closes[0]
-    prior_30 = prior_closes[1:31]
+    filing_price = prior_closes[-1]
+    prior_30 = prior_closes[:-1]
     high_30 = max(prior_30)
     dip_score = (high_30 - filing_price) / high_30
     dip_score = max(0.0, min(1.0, dip_score))
