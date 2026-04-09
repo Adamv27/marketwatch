@@ -258,6 +258,16 @@ function renderScoreContent(container, scores) {
     const cv = scores.conviction;
 
     container.innerHTML = `
+        ${scores.dip != null ? `
+        <div class="score-summary">
+            <div class="score-main">
+                <span class="score-value">${scores.dip.toFixed(3)}</span>
+                <span class="score-label">Dip Score</span>
+            </div>
+            <div class="score-components">
+                <div><span class="detail-label">Drop from 30-day high at time of purchase</span></div>
+            </div>
+        </div>` : ''}
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${cv.score.toFixed(3)}</span>
@@ -286,16 +296,6 @@ function renderScoreContent(container, scores) {
                 <div><span class="detail-label">Velocity:</span> ${c.velocity.toFixed(3)}</div>
             </div>
         </div>
-        ${scores.dip != null ? `
-        <div class="score-summary">
-            <div class="score-main">
-                <span class="score-value">${scores.dip.toFixed(3)}</span>
-                <span class="score-label">Dip Score</span>
-            </div>
-            <div class="score-components">
-                <div><span class="detail-label">Drop from 30-day high at time of purchase</span></div>
-            </div>
-        </div>` : ''}
         ${c.insiders.length > 0 ? `
         <table class="score-insiders-table">
             <thead>

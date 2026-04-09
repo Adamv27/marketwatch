@@ -20,6 +20,7 @@ class Config(BaseModel):
     CLUSTER_CAP: int = 3
     SCORING_WINDOW: int = 30
     CONVICTION_DECAY: float = 3.0
+    DIP_STEEPNESS: float = 5.0
     CONVICTION_VOLUME_BASELINE: int = 100_000
 
     OWNERSHIP_SCORES: dict[str, float] = {

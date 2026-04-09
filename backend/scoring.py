@@ -26,8 +26,8 @@ def calculate_dip_score(filing: FilingData) -> float:
     filing_price = prior_closes[-1]
     prior_30 = prior_closes[:-1]
     high_30 = max(prior_30)
-    dip_score = (high_30 - filing_price) / high_30
-    dip_score = max(0.0, min(1.0, dip_score))
+    pct_drop = max((high_30 - filing_price) / high_30, 0.0)
+    dip_score = 1 - math.exp(-config.DIP_STEEPNESS * pct_drop)
     return round(dip_score, 3)
 
 
