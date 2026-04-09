@@ -1,0 +1,58 @@
+import os
+import requests
+from datetime import datetime
+from functools import lru_cache
+
+from backend.utils.mongo import get_cached_prices, store_cached_prices
+
+
+alpha_vantage_key = os.getenv('ALPHA_VANTAGE_API_KEY')
+
+
+@lru_cache(maxsize=128)
+def _fetch_daily_series(ticker: str) -> dict[str, dict]:
+        cached = get_cached_prices(ticker)
+        if cached is not None:
+            return cached
+
+        url = 'https://www.alphavantage.co/query'
+        params = {
+            'function': 'TIME_SERIES_DAILY',
+            'symbol': ticker,
+            'outputsize': 'compact',
+            'apikey': alpha_vantage_key
+        }
+
+        response = requests.get(url, params=params, timeout=10)
+        data = response.json()
+
+        time_series = data.get('Time Series (Daily)', {})
+        if time_series:
+            store_cached_prices(ticker, time_series)
+        return time_series
+
+
+def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> list[float]:
+        time_series = _fetch_daily_series(ticker)
+
+        price_data = [
+            (datetime.strptime(date_str, "%Y-%m-%d"), float(day_data['4. close']))
+            for date_str, day_data in time_series.items()
+        ]
+        price_data = price_data[::-1]
+
+        filing_index = None
+        for i, (date, _) in enumerate(price_data):
+            if date.date() <= filing_date.date():
+                filing_index = i
+
+        slice_end = filing_index + lookback
+        selected = price_data[filing_index:slice_end]
+        return [close for _, close in selected]
+
+
+if __name__ == '__main__':
+    from dotenv import load_dotenv
+    load_dotenv()
+    alpha_vantage_key = os.getenv('ALPHA_VANTAGE_API_KEY')
+    print(get_past_closes('AAPL', datetime.now(), lookback=30))

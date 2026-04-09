@@ -1,48 +1,14 @@
 import logging
 import math
-import requests
-import os
-import time
-from collections import Counter
 from datetime import datetime, timedelta
 
+from backend.alpha_vantage import get_past_closes
 from backend.utils.mongo import get_filings_by_ticker
 from config import config
 
 
 _log = logging.getLogger(__name__)
 
-
-alpha_vantage_key = os.getenv('aplha_vantage_key')
-
-def get_past_closes(ticker: str, filing_date: datetime, lookback: int = 30) -> list[float]:
-        url = 'https://www.alphavantage.co/query'
-        params = {
-            'function': 'TIME_SERIES_DAILY',
-            'symbol': ticker,
-            'outputsize': 'compact',
-            'apikey': alpha_vantage_key
-        }
-
-        response = requests.get(url, params=params, timeout=10)
-        data = response.json()
-
-        time_series = data.get('Time Series (Daily)')
-
-        price_data = [
-            (datetime.strptime(date_str, "%Y-%m-%d"), float(day_data['4. close']))
-            for date_str, day_data in time_series.items()
-        ]
-        price_data = price_data[::-1]
-
-        filing_index = None
-        for i, (date, _) in enumerate(price_data):
-            if date.date() <= filing_date.date():
-                filing_index = i
-
-        slice_end = filing_index + lookback
-        selected = price_data[filing_index:slice_end]
-        return [close for _, close in selected]
 
 def calculate_dip_score(ticker: str, filing_date: datetime) -> float:
     prior_closes = get_past_closes(ticker, filing_date, lookback=31)

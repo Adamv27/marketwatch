@@ -10,6 +10,7 @@ class Config(BaseModel):
     SAVE_FILINGS_TO_LOCAL: bool = False
 
     FILINGS_TTL: timedelta = timedelta(days=90)
+    PRICE_CACHE_TTL: int = 86400
 
     ALLOWED_TRANSACTION_CODES: set[str] = {'P', 'S'}
     FILTER_10B5_1: bool = True

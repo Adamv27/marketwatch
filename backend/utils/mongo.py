@@ -16,15 +16,43 @@ def setup_mongo():
         db.create_collection('filings')
         db.filings.create_index('primary_document.trading_symbol')
         db.filings.create_index('accepted_date', expireAfterSeconds=ttl_seconds)
-        return
+    else:
+        db.command({
+            'collMod': 'filings',
+            'index': {
+                'keyPattern': {'accepted_date': 1},
+                'expireAfterSeconds': ttl_seconds,
+            },
+        })
 
-    db.command({
-        'collMod': 'filings',
-        'index': {
-            'keyPattern': {'accepted_date': 1},
-            'expireAfterSeconds': ttl_seconds,
-        },
-    })
+    if 'price_cache' not in db.list_collection_names():
+        db.create_collection('price_cache')
+        db.price_cache.create_index('ticker', unique=True)
+        db.price_cache.create_index('fetched_at', expireAfterSeconds=config.PRICE_CACHE_TTL)
+    else:
+        db.command({
+            'collMod': 'price_cache',
+            'index': {
+                'keyPattern': {'fetched_at': 1},
+                'expireAfterSeconds': config.PRICE_CACHE_TTL,
+            },
+        })
+
+
+def get_cached_prices(ticker: str) -> dict[str, dict] | None:
+    doc = db.price_cache.find_one({'ticker': ticker})
+    if doc is None:
+        return None
+    return doc['time_series']
+
+
+def store_cached_prices(ticker: str, time_series: dict[str, dict]):
+    from datetime import datetime
+    db.price_cache.update_one(
+        {'ticker': ticker},
+        {'$set': {'time_series': time_series, 'fetched_at': datetime.now(datetime.timezone.utc)}},
+        upsert=True,
+    )
 
 
 def store_filing_model(model: FilingData):
@@ -40,5 +68,5 @@ def get_filings_by_ticker(ticker: str, days: int | None = None) -> list[dict]:
     query = {'primary_document.trading_symbol': ticker}
     if days is not None:
         from datetime import datetime, timedelta
-        query['accepted_date'] = {'$gte': datetime.utcnow() - timedelta(days=days)}
+        query['accepted_date'] = {'$gte': datetime.now(datetime.timezone.utc) - timedelta(days=days)}
     return list(db.filings.find(query).sort('accepted_date', -1))
