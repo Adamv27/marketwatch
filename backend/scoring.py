@@ -85,6 +85,78 @@ def calculate_rsi(filing: FilingData, period: int = 14) -> float | None:
     return round(rsi, 2)
 
 
+def _ema_series(values: list[float], period: int) -> list[float]:
+    if len(values) < period:
+        return []
+
+    multiplier = 2 / (period + 1)
+    seed = sum(values[:period]) / period
+    series = [seed]
+    for value in values[period:]:
+        series.append((value - series[-1]) * multiplier + series[-1])
+    return series
+
+
+def calculate_macd(filing: FilingData, fast: int = 12, slow: int = 26, signal: int = 9) -> dict | None:
+    ticker = filing.primary_document.trading_symbol
+    filing_date = _earliest_transaction_date(filing)
+    if filing_date is None:
+        return None
+
+    # Pull extra history so the EMAs have time to stabilize past the SMA seed.
+    lookback = slow + signal + 30
+    closes = get_past_closes(ticker, filing_date, lookback=lookback)
+
+    if len(closes) < slow + signal:
+        return None
+
+    fast_ema = _ema_series(closes, fast)
+    slow_ema = _ema_series(closes, slow)
+
+    # slow_ema begins (slow - fast) entries later than fast_ema; align by trimming.
+    macd_line = [f - s for f, s in zip(fast_ema[slow - fast:], slow_ema)]
+    if len(macd_line) < signal:
+        return None
+
+    signal_line = _ema_series(macd_line, signal)
+
+    macd_value = macd_line[-1]
+    signal_value = signal_line[-1]
+    histogram = macd_value - signal_value
+
+    prev_macd = macd_line[-2]
+    prev_signal = signal_line[-2] if len(signal_line) >= 2 else signal_value
+    prev_hist = prev_macd - prev_signal
+
+    crossed_up = prev_hist <= 0 < histogram
+    crossed_down = prev_hist >= 0 > histogram
+    above_signal = histogram > 0
+    above_zero = macd_value > 0
+
+    if crossed_up:
+        label = 'Bullish Crossover'
+    elif crossed_down:
+        label = 'Bearish Crossover'
+    elif above_signal and above_zero:
+        label = 'Bullish'
+    elif above_signal and not above_zero:
+        label = 'Bullish (recovering)'
+    elif not above_signal and above_zero:
+        label = 'Bearish (weakening)'
+    else:
+        label = 'Bearish'
+
+    momentum = 'accelerating' if abs(histogram) > abs(prev_hist) else 'fading'
+
+    return {
+        'macd_line': round(macd_value, 4),
+        'signal_line': round(signal_value, 4),
+        'histogram': round(histogram, 4),
+        'signal': label,
+        'momentum': momentum,
+    }
+
+
 def max_ownership_score():
     return max(config.OWNERSHIP_SCORES.values()) if config.OWNERSHIP_SCORES else 1.0
 
@@ -319,4 +391,5 @@ def score_filing(filing: FilingData, peer_filings: list[FilingData] | None = Non
         'conviction': calculate_conviction_score(filing),
         'dip': calculate_dip_score(filing) if direction == 'P' else None,
         'rsi': calculate_rsi(filing),
+        'macd': calculate_macd(filing),
     }

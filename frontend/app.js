@@ -278,6 +278,19 @@ function renderScoreContent(container, scores) {
                 <div><span class="detail-label">${scores.rsi < 30 ? 'Oversold' : scores.rsi > 70 ? 'Overbought' : 'Neutral'}</span></div>
             </div>
         </div>` : ''}
+        ${scores.macd != null ? `
+        <div class="score-summary">
+            <div class="score-main">
+                <span class="score-value">${scores.macd.signal}</span>
+                <span class="score-label">MACD (12, 26, 9)</span>
+            </div>
+            <div class="score-components">
+                <div><span class="detail-label">MACD Line:</span> ${scores.macd.macd_line.toFixed(4)}</div>
+                <div><span class="detail-label">Signal Line:</span> ${scores.macd.signal_line.toFixed(4)}</div>
+                <div><span class="detail-label">Histogram:</span> ${scores.macd.histogram.toFixed(4)}</div>
+                <div><span class="detail-label">Momentum:</span> ${scores.macd.momentum}</div>
+            </div>
+        </div>` : ''}
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${cv.score.toFixed(3)}</span>
