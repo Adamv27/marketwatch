@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from backend.models import (
     FilingData, OwnerData, CompanyData, PrimaryDocument, NonDerivativeTransaction,
 )
-from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, calculate_conviction_score, score_filing
+from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, calculate_conviction_score, calculate_macd, score_filing
 
 
 def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0, transaction_date: str | None = None, shares_owned_following: float = 5000) -> NonDerivativeTransaction:
@@ -428,3 +428,92 @@ def test_score_filing_includes_conviction():
     result = score_filing(f, peer_filings=[f])
     assert 'conviction' in result
     assert result['conviction']['score'] > 0
+
+
+# calculate_macd
+
+def _patch_closes(monkeypatch, closes):
+    monkeypatch.setattr('backend.scoring.get_past_closes', lambda ticker, date, lookback=30: closes)
+
+
+def test_macd_insufficient_data_returns_none(monkeypatch):
+    _patch_closes(monkeypatch, [100.0] * 20)
+    f = make_filing(transactions=[make_transaction("P")])
+    assert calculate_macd(f) is None
+
+
+def test_macd_no_transaction_date_returns_none(monkeypatch):
+    _patch_closes(monkeypatch, [100.0] * 80)
+    # Transaction code 'M' has no role in earliest_transaction_date filter (only P/S)
+    f = make_filing(transactions=[make_transaction("M")])
+    assert calculate_macd(f) is None
+
+
+def test_macd_flat_prices_zero_lines(monkeypatch):
+    # On a perfectly flat series, both EMAs converge to the same value → MACD ~ 0
+    _patch_closes(monkeypatch, [50.0] * 80)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert result is not None
+    assert abs(result['macd_line']) < 1e-6
+    assert abs(result['signal_line']) < 1e-6
+    assert abs(result['histogram']) < 1e-6
+
+
+def test_macd_uptrend_positive_macd_line(monkeypatch):
+    # In any sustained uptrend, the fast EMA leads the slow EMA → MACD line > 0
+    closes = [float(i) for i in range(1, 81)]
+    _patch_closes(monkeypatch, closes)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert result is not None
+    assert result['macd_line'] > 0
+
+
+def test_macd_downtrend_negative_macd_line(monkeypatch):
+    closes = [float(i) for i in range(80, 0, -1)]
+    _patch_closes(monkeypatch, closes)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert result is not None
+    assert result['macd_line'] < 0
+
+
+def test_macd_accelerating_uptrend_is_bullish(monkeypatch):
+    # Recently accelerating uptrend → fast EMA pulls above slow EMA above signal line
+    closes = [50.0] * 40 + [50.0 + i * 2 for i in range(1, 41)]
+    _patch_closes(monkeypatch, closes)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert result is not None
+    assert result['histogram'] > 0
+    assert result['signal'] in ('Bullish', 'Bullish Crossover')
+
+
+def test_macd_accelerating_downtrend_is_bearish(monkeypatch):
+    closes = [50.0] * 40 + [50.0 - i * 2 for i in range(1, 41)]
+    _patch_closes(monkeypatch, closes)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert result is not None
+    assert result['histogram'] < 0
+    assert result['signal'] in ('Bearish', 'Bearish Crossover')
+
+
+def test_macd_returns_expected_keys(monkeypatch):
+    closes = [float(i) for i in range(1, 81)]
+    _patch_closes(monkeypatch, closes)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert set(result.keys()) == {'macd_line', 'signal_line', 'histogram', 'signal', 'momentum'}
+
+
+def test_macd_reversal_to_bullish(monkeypatch):
+    # Long downtrend then sharp reversal — by the end MACD should be above signal
+    closes = [float(80 - i) for i in range(60)] + [float(20 + i * 5) for i in range(20)]
+    _patch_closes(monkeypatch, closes)
+    f = make_filing(transactions=[make_transaction("P")])
+    result = calculate_macd(f)
+    assert result is not None
+    assert result['histogram'] > 0
+    assert result['momentum'] in ('accelerating', 'fading')
