@@ -238,6 +238,97 @@ async function toggleScoreDetail(btn) {
     }
 }
 
+const METRIC_INFO = {
+    dip: {
+        title: 'Dip Score',
+        body: `
+            <p>Measures how depressed the stock price was at the time of an insider buy. A higher score means the insider bought into greater weakness.</p>
+            <h5>Calculation</h5>
+            <ul>
+                <li>Pull the 30 trading-day closing prices ending the day before the earliest transaction in the filing.</li>
+                <li><code>pct_drop = max((30d_high − filing_price) / 30d_high, 0)</code></li>
+                <li><code>dip_score = 1 − exp(−DIP_STEEPNESS × pct_drop)</code> &mdash; a saturating curve in the range [0, 1].</li>
+            </ul>
+            <h5>How it scores</h5>
+            <p>Only computed when the dominant direction is Buy. Acts as price context: a CEO buying at all-time highs is a weaker signal than one buying after a 15% pullback.</p>`,
+    },
+    rsi: {
+        title: 'RSI (14-day)',
+        body: `
+            <p>Wilder's Relative Strength Index over the 14 trading days leading up to the earliest transaction date. Indicates whether the stock was overbought or oversold at the time of trade.</p>
+            <h5>Calculation</h5>
+            <ul>
+                <li>Compute daily price deltas; split into gains (positive) and losses (absolute negative).</li>
+                <li>Seed: <code>avg_gain</code> and <code>avg_loss</code> = simple mean of the first 14 values.</li>
+                <li>Wilder smoothing for each subsequent day: <code>avg = (prev × 13 + current) / 14</code>.</li>
+                <li><code>RS = avg_gain / avg_loss</code>, <code>RSI = 100 − 100 / (1 + RS)</code>.</li>
+            </ul>
+            <h5>How it scores</h5>
+            <p>Currently shown as context only &mdash; not folded into the composite score. Below 30 is oversold (bullish backdrop for buys); above 70 is overbought (bearish backdrop for sells). Contrarian insider trades against momentum are more informative.</p>`,
+    },
+    macd: {
+        title: 'MACD (12, 26, 9)',
+        body: `
+            <p>Trend / momentum indicator built from exponential moving averages of closing prices.</p>
+            <h5>Calculation</h5>
+            <ul>
+                <li><code>MACD line = EMA(close, 12) − EMA(close, 26)</code></li>
+                <li><code>Signal line = EMA(MACD line, 9)</code></li>
+                <li><code>Histogram = MACD line − Signal line</code></li>
+                <li>EMAs are seeded with an SMA of the first <em>period</em> values, then smoothed with multiplier <code>2 / (period + 1)</code>.</li>
+            </ul>
+            <h5>Signal labels</h5>
+            <ul>
+                <li><strong>Bullish / Bearish Crossover</strong> &mdash; histogram changed sign vs. the prior day.</li>
+                <li><strong>Bullish</strong> / <strong>Bearish</strong> &mdash; histogram and MACD line both above (below) zero.</li>
+                <li><strong>Bullish (recovering)</strong> &mdash; histogram positive but MACD still below zero.</li>
+                <li><strong>Bearish (weakening)</strong> &mdash; histogram negative but MACD still above zero.</li>
+                <li><strong>Momentum</strong> &mdash; <em>accelerating</em> if |histogram| grew vs. the prior day, else <em>fading</em>.</li>
+            </ul>
+            <h5>How it scores</h5>
+            <p>Displayed as context only &mdash; not folded into the composite score. Useful for confirming whether an insider is trading with or against the prevailing trend.</p>`,
+    },
+    conviction: {
+        title: 'Conviction Score',
+        body: `
+            <p>Captures how much skin the individual insider is putting in the game. A $12M buy that grows the position 10% is a much stronger signal than a $14k trim.</p>
+            <h5>Calculation</h5>
+            <ul>
+                <li><strong>Direction</strong> = whichever of Buy (P) / Sell (S) has the larger dollar volume in the filing.</li>
+                <li><strong>Dollar volume</strong> &amp; <strong>VWAP</strong> are computed across the dominant-direction transactions only: <code>VWAP = dollar_volume / shares_in_direction</code>.</li>
+                <li><strong>Shares before</strong> = final <code>shares_owned_following_transaction</code> minus net (buys − sells) across all P/S transactions in the filing.</li>
+                <li><strong>Prior position value</strong> = <code>shares_before × VWAP</code>.</li>
+                <li><strong>Ratio</strong> = <code>dollar_volume / prior_position_value</code> &mdash; what fraction of their existing stake this trade represents.</li>
+                <li><strong>Effective ratio</strong> = <code>ratio × (1 + ownership_score)</code> &mdash; senior roles (CEO, CFO) get an additional weight.</li>
+                <li><strong>Score</strong> = <code>(1 − exp(−CONVICTION_DECAY × effective_ratio)) × volume_dampener</code>, where <code>volume_dampener = min(dollar_volume / CONVICTION_VOLUME_BASELINE, 1)</code>.</li>
+                <li>If there's no prior position, score is 1.0 when dollar volume clears the minimum transaction value, else 0.</li>
+            </ul>
+            <h5>How it scores</h5>
+            <p>0&ndash;1. The volume dampener prevents very small trades from earning a high score even when they form a large fraction of an essentially-empty prior position. The exponential decay saturates so a trade doubling the position scores nearly as high as one tripling it.</p>`,
+    },
+    cluster: {
+        title: 'Cluster Score',
+        body: `
+            <p>Captures the collective insider signal: how many insiders are aligned, how senior they are, and how tightly clustered the trades are in time.</p>
+            <h5>Calculation</h5>
+            <p>Looks at this filing plus all peer filings on the same ticker within the configured <em>scoring window</em>. Each unique insider (by CIK) is counted once, with their dominant direction.</p>
+            <ul>
+                <li><strong>Aligned</strong> = insiders trading in the same direction as this filing; <strong>Opposed</strong> = the rest.</li>
+                <li><strong>Breadth</strong> = <code>clamp((aligned − opposed) / CLUSTER_CAP, 0, 1)</code>. Saturates once enough insiders agree.</li>
+                <li><strong>Weighted sum</strong> = volume-weighted ownership scores: each insider contributes <code>±ownership_score × (their_volume / total_volume)</code>, sign +1 if aligned, −1 if opposed.</li>
+                <li><strong>Quality</strong> = <code>max(weighted_sum / max_ownership_score, 0)</code>. Normalized so a CEO acting alone reaches 1.0.</li>
+                <li><strong>Velocity</strong> = exponential time-decay over the scoring window: <code>Σ exp(−decay × days_ago) / N</code> for aligned insiders, with <code>decay = 3 / SCORING_WINDOW</code>. 1.0 when every aligned trade is today, near 0 when spread across the full window. Returns 1.0 (neutral) for a single insider.</li>
+                <li><strong>Score</strong> = <code>min(breadth × quality × velocity, 1.0)</code>.</li>
+            </ul>
+            <h5>How it scores</h5>
+            <p>0&ndash;1. Multiplicative, so a weak factor (e.g. only one CEO &mdash; breadth 0.33) drags the whole score down. Tunable via the cluster cap, ownership weights, and scoring window on the Controls page.</p>`,
+    },
+};
+
+function infoIcon(metric) {
+    return `<button class="info-icon" data-metric="${metric}" title="How this is calculated" aria-label="How this is calculated">i</button>`;
+}
+
 function renderScoreContent(container, scores) {
     const c = scores.cluster;
     const dirLabel = scores.direction === 'P' ? 'Buy' : scores.direction === 'S' ? 'Sell' : 'None';
@@ -262,7 +353,7 @@ function renderScoreContent(container, scores) {
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${scores.dip.toFixed(3)}</span>
-                <span class="score-label">Dip Score</span>
+                <span class="score-label">Dip Score ${infoIcon('dip')}</span>
             </div>
             <div class="score-components">
                 <div><span class="detail-label">Drop from 30-day high at time of purchase</span></div>
@@ -272,7 +363,7 @@ function renderScoreContent(container, scores) {
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${scores.rsi.toFixed(2)}</span>
-                <span class="score-label">RSI (14-day)</span>
+                <span class="score-label">RSI (14-day) ${infoIcon('rsi')}</span>
             </div>
             <div class="score-components">
                 <div><span class="detail-label">${scores.rsi < 30 ? 'Oversold' : scores.rsi > 70 ? 'Overbought' : 'Neutral'}</span></div>
@@ -282,7 +373,7 @@ function renderScoreContent(container, scores) {
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${scores.macd.signal}</span>
-                <span class="score-label">MACD (12, 26, 9)</span>
+                <span class="score-label">MACD (12, 26, 9) ${infoIcon('macd')}</span>
             </div>
             <div class="score-components">
                 <div><span class="detail-label">MACD Line:</span> ${scores.macd.macd_line.toFixed(4)}</div>
@@ -294,7 +385,7 @@ function renderScoreContent(container, scores) {
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${cv.score.toFixed(3)}</span>
-                <span class="score-label">Conviction Score</span>
+                <span class="score-label">Conviction Score ${infoIcon('conviction')}</span>
             </div>
             <div class="score-components">
                 <div><span class="detail-label">Dollar Volume:</span> $${Number(cv.dollar_volume).toLocaleString()}</div>
@@ -309,7 +400,7 @@ function renderScoreContent(container, scores) {
         <div class="score-summary">
             <div class="score-main">
                 <span class="score-value">${c.score.toFixed(3)}</span>
-                <span class="score-label">Cluster Score</span>
+                <span class="score-label">Cluster Score ${infoIcon('cluster')}</span>
             </div>
             <div class="score-components">
                 <div><span class="detail-label">Direction:</span> ${dirLabel}</div>
@@ -328,6 +419,40 @@ function renderScoreContent(container, scores) {
         </table>` : ''}
     `;
 }
+
+function openMetricInfo(metric) {
+    const info = METRIC_INFO[metric];
+    if (!info) return;
+    const overlay = document.getElementById('metric-info-overlay');
+    const titleEl = document.getElementById('metric-info-title');
+    const bodyEl = document.getElementById('metric-info-body');
+    titleEl.textContent = info.title;
+    bodyEl.innerHTML = info.body;
+    overlay.classList.add('open');
+}
+
+function closeMetricInfo() {
+    document.getElementById('metric-info-overlay').classList.remove('open');
+}
+
+document.addEventListener('click', (e) => {
+    const icon = e.target.closest('.info-icon');
+    if (icon) {
+        e.stopPropagation();
+        openMetricInfo(icon.dataset.metric);
+        return;
+    }
+    const overlay = document.getElementById('metric-info-overlay');
+    if (overlay && overlay.classList.contains('open')) {
+        if (e.target === overlay || e.target.closest('.metric-info-close')) {
+            closeMetricInfo();
+        }
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeMetricInfo();
+});
 
 function renderFilings(filings) {
     if (filings.length === 0) {
