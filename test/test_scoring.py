@@ -505,7 +505,12 @@ def test_macd_returns_expected_keys(monkeypatch):
     _patch_closes(monkeypatch, closes)
     f = make_filing(transactions=[make_transaction("P")])
     result = calculate_macd(f)
-    assert set(result.keys()) == {'macd_line', 'signal_line', 'histogram', 'signal', 'momentum'}
+    assert set(result.keys()) == {'macd_line', 'signal_line', 'histogram', 'signal', 'momentum', 'series'}
+    assert len(result['series']) > 0
+    assert set(result['series'][0].keys()) == {'macd', 'signal', 'histogram'}
+    # Last point in the series matches the summary values
+    assert result['series'][-1]['macd'] == result['macd_line']
+    assert result['series'][-1]['signal'] == result['signal_line']
 
 
 def test_macd_reversal_to_bullish(monkeypatch):
