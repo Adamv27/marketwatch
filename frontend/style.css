@@ -429,3 +429,128 @@ td a {
     color: #f44336;
     margin-top: 1rem;
 }
+
+.info-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-left: 0.4rem;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid #4a6a8a;
+    color: #5b9bd5;
+    font-size: 0.7rem;
+    font-style: italic;
+    font-family: serif;
+    line-height: 1;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.info-icon:hover {
+    background: #2a4a6a;
+    color: #e0e0e0;
+    border-color: #5b9bd5;
+}
+
+.metric-info-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 1000;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 4rem 1rem;
+    overflow-y: auto;
+}
+
+.metric-info-overlay.open {
+    display: flex;
+}
+
+.metric-info-dialog {
+    background: #161616;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    max-width: 640px;
+    width: 100%;
+    padding: 1.5rem 1.75rem 1.75rem;
+    position: relative;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+
+.metric-info-dialog h3 {
+    color: #5b9bd5;
+    font-size: 1.05rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.75rem;
+    padding-right: 2rem;
+}
+
+.metric-info-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 2rem;
+    height: 2rem;
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 1.4rem;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+}
+
+.metric-info-close:hover {
+    background: transparent;
+    color: #e0e0e0;
+}
+
+.metric-info-body {
+    color: #c8c8c8;
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.metric-info-body p {
+    margin-bottom: 0.75rem;
+}
+
+.metric-info-body h5 {
+    color: #aaa;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 1rem;
+    margin-bottom: 0.4rem;
+}
+
+.metric-info-body ul {
+    margin: 0 0 0.75rem 1.25rem;
+}
+
+.metric-info-body li {
+    margin-bottom: 0.35rem;
+}
+
+.metric-info-body code {
+    background: #0c0c0c;
+    border: 1px solid #2a2a2a;
+    border-radius: 3px;
+    padding: 0.05rem 0.35rem;
+    font-size: 0.85em;
+    color: #d8d8d8;
+}
+
+.metric-info-body strong {
+    color: #e0e0e0;
+}
