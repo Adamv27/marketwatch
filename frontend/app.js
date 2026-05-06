@@ -329,6 +329,54 @@ function infoIcon(metric) {
     return `<button class="info-icon" data-metric="${metric}" title="How this is calculated" aria-label="How this is calculated">i</button>`;
 }
 
+function renderMacdChart(series) {
+    if (!series || series.length < 2) return '';
+
+    const w = 300, h = 120, padL = 6, padR = 6, padT = 14, padB = 6;
+    const innerW = w - padL - padR;
+    const innerH = h - padT - padB;
+    const n = series.length;
+
+    const vals = series.flatMap(p => [p.macd, p.signal, p.histogram]);
+    vals.push(0);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const range = (maxV - minV) || 1;
+
+    const xAt = i => padL + (i / (n - 1)) * innerW;
+    const yAt = v => padT + ((maxV - v) / range) * innerH;
+    const zeroY = yAt(0);
+
+    const barW = Math.max(1, innerW / n - 1);
+    const bars = series.map((p, i) => {
+        const top = yAt(Math.max(p.histogram, 0));
+        const height = Math.max(Math.abs(yAt(p.histogram) - zeroY), 0.5);
+        const fill = p.histogram >= 0 ? '#4caf50' : '#f44336';
+        return `<rect x="${(xAt(i) - barW / 2).toFixed(2)}" y="${top.toFixed(2)}" width="${barW.toFixed(2)}" height="${height.toFixed(2)}" fill="${fill}" opacity="0.55"/>`;
+    }).join('');
+
+    const buildPath = key => series
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(2)} ${yAt(p[key]).toFixed(2)}`)
+        .join(' ');
+
+    return `
+        <svg class="macd-chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none" role="img" aria-label="MACD trend chart">
+            <line x1="${padL}" y1="${zeroY.toFixed(2)}" x2="${w - padR}" y2="${zeroY.toFixed(2)}" stroke="#444" stroke-width="0.5" stroke-dasharray="2,2"/>
+            ${bars}
+            <path d="${buildPath('macd')}" fill="none" stroke="#5b9bd5" stroke-width="1.4"/>
+            <path d="${buildPath('signal')}" fill="none" stroke="#e8a04c" stroke-width="1.4"/>
+            <g font-size="9">
+                <rect x="${padL}" y="2" width="6" height="6" fill="#5b9bd5"/>
+                <text x="${padL + 9}" y="8" fill="#aaa">MACD</text>
+                <rect x="${padL + 44}" y="2" width="6" height="6" fill="#e8a04c"/>
+                <text x="${padL + 53}" y="8" fill="#aaa">Signal</text>
+                <rect x="${padL + 88}" y="2" width="6" height="6" fill="#888" opacity="0.55"/>
+                <text x="${padL + 97}" y="8" fill="#aaa">Histogram</text>
+            </g>
+        </svg>
+    `;
+}
+
 function renderScoreContent(container, scores) {
     const c = scores.cluster;
     const dirLabel = scores.direction === 'P' ? 'Buy' : scores.direction === 'S' ? 'Sell' : 'None';
@@ -381,6 +429,7 @@ function renderScoreContent(container, scores) {
                 <div><span class="detail-label">Histogram:</span> ${scores.macd.histogram.toFixed(4)}</div>
                 <div><span class="detail-label">Momentum:</span> ${scores.macd.momentum}</div>
             </div>
+            <div class="score-chart">${renderMacdChart(scores.macd.series)}</div>
         </div>` : ''}
         <div class="score-summary">
             <div class="score-main">

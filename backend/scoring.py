@@ -148,12 +148,24 @@ def calculate_macd(filing: FilingData, fast: int = 12, slow: int = 26, signal: i
 
     momentum = 'accelerating' if abs(histogram) > abs(prev_hist) else 'fading'
 
+    # Aligned per-day series for plotting: macd_line is longer than signal_line by (signal - 1)
+    macd_aligned = macd_line[signal - 1:]
+    series = [
+        {
+            'macd': round(m, 4),
+            'signal': round(s, 4),
+            'histogram': round(m - s, 4),
+        }
+        for m, s in zip(macd_aligned, signal_line)
+    ]
+
     return {
         'macd_line': round(macd_value, 4),
         'signal_line': round(signal_value, 4),
         'histogram': round(histogram, 4),
         'signal': label,
         'momentum': momentum,
+        'series': series,
     }
 
 

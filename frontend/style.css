@@ -402,6 +402,18 @@ td a {
     padding-top: 0.2rem;
 }
 
+.score-chart {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.macd-chart {
+    background: #0c0c0c;
+    border: 1px solid #2a2a2a;
+    border-radius: 4px;
+    display: block;
+}
+
 .score-insiders-table {
     width: 100%;
     margin-top: 0.5rem;
