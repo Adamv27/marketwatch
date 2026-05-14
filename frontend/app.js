@@ -3,6 +3,25 @@
 const API_URL = window.MARKETWATCH_API_URL
     || `${location.protocol === 'https:' ? 'https:' : 'http:'}//${location.hostname || 'localhost'}:5000`;
 
+const SUPABASE_URL = 'https://tbokghiaojsiowuvhius.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_G67f7Q8eIbR8WlzDIf7Dag_pPk5nx9o';
+
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let accessToken = null;
+
+async function apiFetch(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+    const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+    if (res.status === 401) {
+        await supabaseClient.auth.signOut();
+        showLogin();
+        throw new Error('unauthorized');
+    }
+    return res;
+}
+
 const statusEl = document.getElementById('status');
 const scraperToggleBtn = document.getElementById('scraper-toggle-btn');
 const scraperStatusEl = document.getElementById('scraper-status');
@@ -41,7 +60,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 
 async function checkHealth() {
     try {
-        const response = await fetch(`${API_URL}/health`);
+        const response = await apiFetch('/health');
         const data = await response.json();
         statusEl.textContent = `Backend: ${data.status}`;
         statusEl.className = 'connected';
@@ -53,7 +72,7 @@ async function checkHealth() {
 
 async function checkScraperStatus() {
     try {
-        const res = await fetch(`${API_URL}/filings/status`);
+        const res = await apiFetch('/filings/status');
         const data = await res.json();
         scraperActive = data.is_active;
         updateToggleButton();
@@ -67,7 +86,7 @@ async function toggleScraper() {
     scraperToggleBtn.disabled = true;
     const endpoint = scraperActive ? '/filings/stop' : '/filings/start';
     try {
-        await fetch(`${API_URL}${endpoint}`, { method: 'POST' });
+        await apiFetch(endpoint, { method: 'POST' });
         await checkScraperStatus();
     } finally {
         scraperToggleBtn.disabled = false;
@@ -233,7 +252,7 @@ async function toggleScoreDetail(btn) {
     scoredFilings.add(key);
     container.innerHTML = '<p>Loading scores...</p>';
     try {
-        const res = await fetch(`${API_URL}/filings/score?data_url=${encodeURIComponent(key)}`);
+        const res = await apiFetch(`/filings/score?data_url=${encodeURIComponent(key)}`);
         const scores = await res.json();
         renderScoreContent(container, scores);
     } catch (err) {
@@ -623,7 +642,7 @@ function renderFilings(filings) {
             const container = btn.nextElementSibling;
             container.innerHTML = '<p>Loading scores...</p>';
             try {
-                const res = await fetch(`${API_URL}/filings/score?data_url=${encodeURIComponent(key)}`);
+                const res = await apiFetch(`/filings/score?data_url=${encodeURIComponent(key)}`);
                 const scores = await res.json();
                 renderScoreContent(container, scores);
             } catch (err) {
@@ -646,7 +665,7 @@ function renderFilteredFilings() {
 
 async function loadStoredFilings() {
     try {
-        const response = await fetch(`${API_URL}/filings`);
+        const response = await apiFetch('/filings');
         allFilings = await response.json();
         renderFilteredFilings();
     } catch (err) {
@@ -674,7 +693,7 @@ const txnCodeContainer = document.getElementById('transaction-code-checkboxes');
 
 async function loadTransactionCodes() {
     try {
-        const res = await fetch(`${API_URL}/controls/transaction-codes`);
+        const res = await apiFetch('/controls/transaction-codes');
         const data = await res.json();
         const codes = data.codes;
         const allowed = new Set(data.allowed);
@@ -708,7 +727,7 @@ async function loadTransactionCodes() {
 async function saveTransactionCodes() {
     const checked = [...txnCodeContainer.querySelectorAll('input:checked')].map(cb => cb.value);
     try {
-        await fetch(`${API_URL}/controls/transaction-codes`, {
+        await apiFetch('/controls/transaction-codes', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ allowed: checked }),
@@ -723,7 +742,7 @@ const filterDirectOwnership = document.getElementById('filter-direct-ownership')
 
 async function loadFilterDirectOwnership() {
     try {
-        const res = await fetch(`${API_URL}/controls/filter-direct-ownership`);
+        const res = await apiFetch('/controls/filter-direct-ownership');
         const data = await res.json();
         filterDirectOwnership.checked = data.enabled;
     } catch {}
@@ -731,7 +750,7 @@ async function loadFilterDirectOwnership() {
 
 filterDirectOwnership.addEventListener('change', async () => {
     try {
-        await fetch(`${API_URL}/controls/filter-direct-ownership`, {
+        await apiFetch('/controls/filter-direct-ownership', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ enabled: filterDirectOwnership.checked }),
@@ -744,7 +763,7 @@ const filter10b51 = document.getElementById('filter-10b5-1');
 
 async function loadFilter10b51() {
     try {
-        const res = await fetch(`${API_URL}/controls/filter-10b5-1`);
+        const res = await apiFetch('/controls/filter-10b5-1');
         const data = await res.json();
         filter10b51.checked = data.enabled;
     } catch {}
@@ -752,7 +771,7 @@ async function loadFilter10b51() {
 
 filter10b51.addEventListener('change', async () => {
     try {
-        await fetch(`${API_URL}/controls/filter-10b5-1`, {
+        await apiFetch('/controls/filter-10b5-1', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ enabled: filter10b51.checked }),
@@ -770,7 +789,7 @@ function formatDollar(val) {
 
 async function loadMinTxnValue() {
     try {
-        const res = await fetch(`${API_URL}/controls/min-transaction-value`);
+        const res = await apiFetch('/controls/min-transaction-value');
         const data = await res.json();
         minTxnSlider.value = data.value;
         minTxnDisplay.textContent = formatDollar(data.value);
@@ -783,7 +802,7 @@ minTxnSlider.addEventListener('input', () => {
 
 minTxnSlider.addEventListener('change', async () => {
     try {
-        await fetch(`${API_URL}/controls/min-transaction-value`, {
+        await apiFetch('/controls/min-transaction-value', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ value: Number(minTxnSlider.value) }),
@@ -797,7 +816,7 @@ let ownershipTitles = {};
 
 async function loadOwnershipScores() {
     try {
-        const res = await fetch(`${API_URL}/controls/ownership-scores`);
+        const res = await apiFetch('/controls/ownership-scores');
         const data = await res.json();
         ownershipTitles = data.titles;
         const scores = data.scores;
@@ -833,7 +852,7 @@ async function saveOwnershipScores() {
         scores[slider.dataset.key] = Number(slider.value);
     }
     try {
-        await fetch(`${API_URL}/controls/ownership-scores`, {
+        await apiFetch('/controls/ownership-scores', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ scores }),
@@ -847,7 +866,7 @@ const scoringWindowDisplay = document.getElementById('scoring-window-display');
 
 async function loadScoringWindow() {
     try {
-        const res = await fetch(`${API_URL}/controls/scoring-window`);
+        const res = await apiFetch('/controls/scoring-window');
         const data = await res.json();
         scoringWindowSlider.value = data.value;
         scoringWindowDisplay.textContent = `${data.value} days`;
@@ -860,7 +879,7 @@ scoringWindowSlider.addEventListener('input', () => {
 
 scoringWindowSlider.addEventListener('change', async () => {
     try {
-        await fetch(`${API_URL}/controls/scoring-window`, {
+        await apiFetch('/controls/scoring-window', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ value: Number(scoringWindowSlider.value) }),
@@ -874,7 +893,7 @@ const clusterCapDisplay = document.getElementById('cluster-cap-display');
 
 async function loadClusterCap() {
     try {
-        const res = await fetch(`${API_URL}/controls/cluster-cap`);
+        const res = await apiFetch('/controls/cluster-cap');
         const data = await res.json();
         clusterCapSlider.value = data.value;
         clusterCapDisplay.textContent = data.value;
@@ -887,7 +906,7 @@ clusterCapSlider.addEventListener('input', () => {
 
 clusterCapSlider.addEventListener('change', async () => {
     try {
-        await fetch(`${API_URL}/controls/cluster-cap`, {
+        await apiFetch('/controls/cluster-cap', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ value: Number(clusterCapSlider.value) }),
@@ -895,16 +914,89 @@ clusterCapSlider.addEventListener('change', async () => {
     } catch {}
 });
 
-checkHealth();
-loadTransactionCodes();
-loadFilterDirectOwnership();
-loadFilter10b51();
-loadMinTxnValue();
-loadOwnershipScores();
-loadScoringWindow();
-loadClusterCap();
-checkScraperStatus().then(() => {
-    if (scraperActive) {
-        statusPollInterval = setInterval(checkScraperStatus, 5000);
+const loginScreen = document.getElementById('login-screen');
+const appRoot = document.getElementById('app-root');
+const loginForm = document.getElementById('login-form');
+const loginEmail = document.getElementById('login-email');
+const loginPassword = document.getElementById('login-password');
+const loginSubmit = document.getElementById('login-submit');
+const loginErrorEl = document.getElementById('login-error');
+const logoutBtn = document.getElementById('logout-btn');
+
+function showLogin() {
+    accessToken = null;
+    appRoot.classList.add('hidden');
+    loginScreen.classList.remove('hidden');
+    if (statusPollInterval) {
+        clearInterval(statusPollInterval);
+        statusPollInterval = null;
+    }
+    stopFilingsRefresh();
+    loginPassword.value = '';
+    loginEmail.focus();
+}
+
+function showApp() {
+    loginScreen.classList.add('hidden');
+    appRoot.classList.remove('hidden');
+    loadInitialState();
+}
+
+function loadInitialState() {
+    checkHealth();
+    loadTransactionCodes();
+    loadFilterDirectOwnership();
+    loadFilter10b51();
+    loadMinTxnValue();
+    loadOwnershipScores();
+    loadScoringWindow();
+    loadClusterCap();
+    checkScraperStatus().then(() => {
+        if (scraperActive && !statusPollInterval) {
+            statusPollInterval = setInterval(checkScraperStatus, 5000);
+        }
+    });
+}
+
+loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginErrorEl.textContent = '';
+    loginSubmit.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: loginEmail.value,
+            password: loginPassword.value,
+        });
+        if (error) {
+            loginErrorEl.textContent = error.message;
+            return;
+        }
+        accessToken = data.session.access_token;
+        showApp();
+    } finally {
+        loginSubmit.disabled = false;
     }
 });
+
+logoutBtn.addEventListener('click', async () => {
+    await supabaseClient.auth.signOut();
+    showLogin();
+});
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (session) {
+        accessToken = session.access_token;
+    } else {
+        accessToken = null;
+    }
+});
+
+(async function init() {
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session) {
+        accessToken = data.session.access_token;
+        showApp();
+    } else {
+        showLogin();
+    }
+})();

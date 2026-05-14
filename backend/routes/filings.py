@@ -2,6 +2,7 @@ from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 from backend.utils.errors import handle_exceptions
+from backend.utils.auth import require_auth
 from backend.scoring import score_filing
 from backend import scraper_loop
 
@@ -9,6 +10,7 @@ filings_bp = Blueprint('filings', __name__)
 
 
 @filings_bp.route('/filings', methods=['GET'])
+@require_auth
 @handle_exceptions
 def get_stored_filings():
     from backend.utils.mongo import get_all_filings
