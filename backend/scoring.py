@@ -3,8 +3,9 @@ import math
 from datetime import datetime 
 
 from backend.utils.alpha_vantage import get_past_closes
-from backend.models import FilingData 
+from backend.models import FilingData
 from backend.utils.mongo import get_filings_by_ticker
+from backend.utils.sectors import SECTOR_LABELS, seasonality_for, sic_to_sector
 from config import config
 
 
@@ -395,6 +396,49 @@ def calculate_cluster_score(filing: FilingData, peer_filings: list[FilingData] |
     }
 
 
+_BIAS_LABELS = {
+    2: ('strong tailwind', 'strong'),
+    1: ('mild tailwind', 'mild'),
+    0: ('neutral', 'neutral'),
+    -1: ('mild headwind', 'mild'),
+    -2: ('strong headwind', 'strong'),
+}
+
+
+def calculate_seasonality(filing: FilingData) -> dict:
+    """Historical sector seasonality at the time of the filing.
+
+    Context only — not folded into the composite score. Returns the sector
+    classification, the calendar-month bias from the Almanac table, and
+    whether the trade direction is moving with or against that bias.
+    """
+    sector_key = sic_to_sector(filing.company.standard_industrial_classification)
+    reference_date = _earliest_transaction_date(filing) or filing.accepted_date
+    month = reference_date.month
+    bias = seasonality_for(sector_key, month)
+    bias_value = bias['value']
+    bias_label, strength = _BIAS_LABELS[bias_value]
+
+    direction = determine_direction(filing)
+    if bias_value == 0 or direction is None:
+        alignment = 'n/a'
+    elif (direction == 'P' and bias_value > 0) or (direction == 'S' and bias_value < 0):
+        alignment = 'with'
+    else:
+        alignment = 'against'
+
+    return {
+        'sector': sector_key,
+        'sector_label': SECTOR_LABELS[sector_key],
+        'month': month,
+        'bias_value': bias_value,
+        'bias_label': bias_label,
+        'strength': strength,
+        'alignment': alignment,
+        'note': bias['note'],
+    }
+
+
 def score_filing(filing: FilingData, peer_filings: list[FilingData] | None = None) -> dict:
     direction = determine_direction(filing)
     return {
@@ -404,4 +448,5 @@ def score_filing(filing: FilingData, peer_filings: list[FilingData] | None = Non
         'dip': calculate_dip_score(filing) if direction == 'P' else None,
         'rsi': calculate_rsi(filing),
         'macd': calculate_macd(filing),
+        'seasonality': calculate_seasonality(filing),
     }

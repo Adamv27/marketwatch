@@ -387,6 +387,24 @@ td a {
     color: #5b9bd5;
 }
 
+.score-value.bias-tailwind { color: #4caf50; }
+.score-value.bias-headwind { color: #f44336; }
+.score-value.bias-neutral { color: #888; }
+.score-value.bias-tailwind,
+.score-value.bias-headwind,
+.score-value.bias-neutral {
+    font-size: 1.05rem;
+    text-transform: capitalize;
+}
+
+.seasonality-note {
+    flex-basis: 100%;
+    color: #aaa;
+    font-style: italic;
+    font-size: 0.85rem;
+    padding-top: 0.25rem;
+}
+
 .score-label {
     font-size: 0.75rem;
     color: #888;

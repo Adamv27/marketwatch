@@ -266,6 +266,20 @@ const METRIC_INFO = {
             <h5>How it scores</h5>
             <p>Currently shown as context only &mdash; not folded into the composite score. Below 30 is oversold (bullish backdrop for buys); above 70 is overbought (bearish backdrop for sells). Contrarian insider trades against momentum are more informative.</p>`,
     },
+    seasonality: {
+        title: 'Sector Seasonality',
+        body: `
+            <p>Historical calendar-month bias for the filing's sector, drawn from the patterns catalogued in the Stock Trader's Almanac (Hirsch).</p>
+            <h5>How it's derived</h5>
+            <ul>
+                <li>The company's SIC code (from the filing header) is mapped to one of ~14 sector buckets.</li>
+                <li>Each sector has a 12-month bias vector on a <code>-2..+2</code> scale: <strong>+2</strong> strong tailwind, <strong>+1</strong> mild tailwind, <strong>0</strong> neutral, <strong>-1</strong> mild headwind, <strong>-2</strong> strong headwind.</li>
+                <li>The month is taken from the earliest P/S transaction in the filing (falling back to the filing's accepted date).</li>
+                <li><strong>Alignment</strong> compares the seasonal bias to the trade direction. A buy in a tailwind month is <em>with</em> seasonality; a buy in a headwind month is <em>against</em>. Trades moving <em>against</em> seasonality are arguably the more interesting signal — the insider is acting on something stronger than the calendar.</li>
+            </ul>
+            <h5>How it scores</h5>
+            <p>Context only &mdash; <strong>not folded into the composite score</strong>. Broad-market seasonality is too coarse to move a per-filing signal grounded in observable insider behavior, but it adds useful background colour to the trade.</p>`,
+    },
     macd: {
         title: 'MACD (12, 26, 9)',
         body: `
@@ -377,6 +391,33 @@ function renderMacdChart(series) {
     `;
 }
 
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+
+function renderSeasonality(s) {
+    const monthName = MONTH_NAMES[(s.month - 1) % 12] || '';
+    const biasClass = s.bias_value > 0 ? 'bias-tailwind'
+        : s.bias_value < 0 ? 'bias-headwind'
+        : 'bias-neutral';
+    const alignmentLabel = s.alignment === 'with' ? 'Trading with seasonality'
+        : s.alignment === 'against' ? 'Trading against seasonality'
+        : '—';
+    return `
+        <div class="score-summary">
+            <div class="score-main">
+                <span class="score-value ${biasClass}">${s.bias_label}</span>
+                <span class="score-label">Sector Seasonality ${infoIcon('seasonality')}</span>
+            </div>
+            <div class="score-components">
+                <div><span class="detail-label">Sector:</span> ${s.sector_label}</div>
+                <div><span class="detail-label">Month:</span> ${monthName}</div>
+                <div><span class="detail-label">Bias:</span> ${s.bias_value > 0 ? '+' : ''}${s.bias_value} (${s.strength})</div>
+                <div><span class="detail-label">Alignment:</span> ${alignmentLabel}</div>
+                <div class="seasonality-note">${s.note}</div>
+            </div>
+        </div>`;
+}
+
 function renderScoreContent(container, scores) {
     const c = scores.cluster;
     const dirLabel = scores.direction === 'P' ? 'Buy' : scores.direction === 'S' ? 'Sell' : 'None';
@@ -417,6 +458,7 @@ function renderScoreContent(container, scores) {
                 <div><span class="detail-label">${scores.rsi < 30 ? 'Oversold' : scores.rsi > 70 ? 'Overbought' : 'Neutral'}</span></div>
             </div>
         </div>` : ''}
+        ${scores.seasonality != null ? renderSeasonality(scores.seasonality) : ''}
         ${scores.macd != null ? `
         <div class="score-summary">
             <div class="score-main">
