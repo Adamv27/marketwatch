@@ -2,7 +2,8 @@ from datetime import datetime, timedelta
 from backend.models import (
     FilingData, OwnerData, CompanyData, PrimaryDocument, NonDerivativeTransaction,
 )
-from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, calculate_conviction_score, calculate_macd, score_filing
+from backend.scoring import determine_direction, calculate_cluster_score, calculate_cluster_velocity, calculate_conviction_score, calculate_macd, calculate_seasonality, score_filing
+from backend.utils.sectors import extract_sic_code, sic_to_sector
 
 
 def make_transaction(code: str = "P", shares: float = 1000, price: float = 50.0, transaction_date: str | None = None, shares_owned_following: float = 5000) -> NonDerivativeTransaction:
@@ -29,10 +30,11 @@ def make_filing(
     ticker: str = "TEST",
     transactions: list[NonDerivativeTransaction] | None = None,
     accepted_date: datetime | None = None,
+    sic: str = "",
 ) -> FilingData:
     return FilingData(
         owner=OwnerData(company_conformed_name=name, cik=cik, organization_name=""),
-        company=CompanyData(company_conformed_name="Test Co", cik="0000000002", organization_name="", standard_industrial_classification=""),
+        company=CompanyData(company_conformed_name="Test Co", cik="0000000002", organization_name="", standard_industrial_classification=sic),
         primary_document=PrimaryDocument(
             owner_relationship=role,
             trading_symbol=ticker,
@@ -522,3 +524,121 @@ def test_macd_reversal_to_bullish(monkeypatch):
     assert result is not None
     assert result['histogram'] > 0
     assert result['momentum'] in ('accelerating', 'fading')
+
+
+# sic_to_sector / extract_sic_code
+
+def test_extract_sic_code_bracketed():
+    assert extract_sic_code('ELECTRIC SERVICES [4911]') == 4911
+
+
+def test_extract_sic_code_bare_numeric():
+    assert extract_sic_code('3674') == 3674
+
+
+def test_extract_sic_code_empty():
+    assert extract_sic_code('') is None
+    assert extract_sic_code('NO CODE HERE') is None
+
+
+def test_sic_to_sector_semiconductors():
+    assert sic_to_sector('SEMICONDUCTORS [3674]') == 'semiconductors'
+
+
+def test_sic_to_sector_gold_overrides_metal_mining():
+    # SIC 1040 is gold mining specifically; the broader 1000-1099 range maps to materials
+    assert sic_to_sector('GOLD MINING [1040]') == 'gold_miners'
+    assert sic_to_sector('COPPER ORES [1021]') == 'materials'
+
+
+def test_sic_to_sector_reit_overrides_holding():
+    assert sic_to_sector('REAL ESTATE INVESTMENT TRUSTS [6798]') == 'real_estate'
+    assert sic_to_sector('HOLDING COMPANIES [6770]') == 'financials'
+
+
+def test_sic_to_sector_food_retail_vs_general_retail():
+    assert sic_to_sector('GROCERY STORES [5411]') == 'consumer_staples'
+    assert sic_to_sector('RETAIL APPAREL [5651]') == 'consumer_discretionary'
+
+
+def test_sic_to_sector_unknown_falls_back():
+    assert sic_to_sector('') == 'unknown'
+    assert sic_to_sector('NONSENSE [9999]') == 'unknown'
+
+
+# calculate_seasonality
+
+def test_seasonality_returns_expected_keys():
+    txn = make_transaction("P", transaction_date='2026-11-15')
+    f = make_filing(sic='RETAIL [5651]', transactions=[txn])
+    result = calculate_seasonality(f)
+    expected = {'sector', 'sector_label', 'month', 'bias_value', 'bias_label', 'strength', 'alignment', 'note'}
+    assert set(result.keys()) == expected
+
+
+def test_seasonality_retail_november_is_tailwind():
+    txn = make_transaction("P", transaction_date='2026-11-15')
+    f = make_filing(sic='RETAIL APPAREL [5651]', transactions=[txn])
+    result = calculate_seasonality(f)
+    assert result['sector'] == 'consumer_discretionary'
+    assert result['bias_value'] == 2
+    assert result['alignment'] == 'with'  # buying into a tailwind
+
+
+def test_seasonality_semis_july_is_headwind():
+    txn = make_transaction("P", transaction_date='2026-07-15')
+    f = make_filing(sic='SEMICONDUCTORS [3674]', transactions=[txn])
+    result = calculate_seasonality(f)
+    assert result['sector'] == 'semiconductors'
+    assert result['bias_value'] == -2
+    assert result['alignment'] == 'against'  # buying against a headwind
+
+
+def test_seasonality_alignment_sell_with_headwind():
+    # Sell into a headwind = trading "with" seasonality
+    txn = make_transaction("S", transaction_date='2026-07-15')
+    f = make_filing(sic='SEMICONDUCTORS [3674]', transactions=[txn])
+    result = calculate_seasonality(f)
+    assert result['alignment'] == 'with'
+
+
+def test_seasonality_neutral_month_no_alignment():
+    # Staples in January = bias 0 → alignment n/a regardless of direction
+    txn = make_transaction("P", transaction_date='2026-01-15')
+    f = make_filing(sic='FOOD AND KINDRED PRODUCTS [2000]', transactions=[txn])
+    result = calculate_seasonality(f)
+    assert result['bias_value'] == 0
+    assert result['alignment'] == 'n/a'
+
+
+def test_seasonality_no_direction_no_alignment():
+    txn = make_transaction("M", transaction_date='2026-11-15')
+    f = make_filing(sic='RETAIL APPAREL [5651]', transactions=[txn])
+    result = calculate_seasonality(f)
+    # November retail has bias +2 but no P/S → alignment can't be computed
+    assert result['alignment'] == 'n/a'
+
+
+def test_seasonality_unknown_sector_is_neutral():
+    txn = make_transaction("P", transaction_date='2026-04-15')
+    f = make_filing(sic='', transactions=[txn])
+    result = calculate_seasonality(f)
+    assert result['sector'] == 'unknown'
+    assert result['bias_value'] == 0
+    assert result['alignment'] == 'n/a'
+
+
+def test_seasonality_falls_back_to_accepted_date():
+    # No P/S transactions → earliest_transaction_date is None, falls back to accepted_date
+    txn = make_transaction("M", transaction_date='2026-07-15')
+    accepted = datetime(2026, 11, 1)
+    f = make_filing(sic='RETAIL APPAREL [5651]', transactions=[txn], accepted_date=accepted)
+    result = calculate_seasonality(f)
+    assert result['month'] == 11  # taken from accepted_date, not the M transaction
+
+
+def test_score_filing_includes_seasonality():
+    f = make_filing(sic='SEMICONDUCTORS [3674]', transactions=[make_transaction("P")])
+    result = score_filing(f, peer_filings=[f])
+    assert 'seasonality' in result
+    assert result['seasonality']['sector'] == 'semiconductors'
