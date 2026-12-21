@@ -1,7 +1,9 @@
-// Override by defining window.MARKETWATCH_API_URL before app.js loads.
-// Otherwise use port 5000 on whatever host served the page (localhost when opened as a file).
+// Opened locally (as a file or from localhost), use the local backend; anywhere else, such as
+// GitHub Pages, use the deployed API. Override by defining window.MARKETWATCH_API_URL before app.js loads.
+const PRODUCTION_API_URL = 'https://mwbackend.adamvinch.com';
+const LOCAL_HOSTNAMES = ['', 'localhost', '127.0.0.1'];
 const API_URL = window.MARKETWATCH_API_URL
-    || `${location.protocol === 'https:' ? 'https:' : 'http:'}//${location.hostname || 'localhost'}:5000`;
+    || (LOCAL_HOSTNAMES.includes(location.hostname) ? 'http://localhost:5000' : PRODUCTION_API_URL);
 
 const SUPABASE_URL = 'https://tbokghiaojsiowuvhius.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_G67f7Q8eIbR8WlzDIf7Dag_pPk5nx9o';

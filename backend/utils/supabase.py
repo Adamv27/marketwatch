@@ -1,7 +1,7 @@
 import os
 from supabase import create_client, Client
 
-# Public values: the same ones the frontend ships in frontend/app.js. The backend only
+# Public values: the same ones the frontend ships in docs/app.js. The backend only
 # verifies access tokens, which the publishable key is enough for. Never put the secret
 # (sb_secret_... / service_role) key here or in SUPABASE_PUBLISHABLE_KEY.
 DEFAULT_SUPABASE_URL = 'https://tbokghiaojsiowuvhius.supabase.co'
