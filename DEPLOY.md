@@ -4,9 +4,42 @@ The backend runs with Docker Compose: one gunicorn worker plus MongoDB.
 
 ## First time on the VM
 
+These steps are for Debian 12 (bookworm), the default GCP image.
+
+### 1. Install Docker and the Compose plugin
+
+Debian's own `docker-compose` package is v1 and can't read this compose file (it needs Compose 2.24+),
+so install Docker from Docker's apt repository:
+
 ```bash
-sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
-git clone <repo-url> marketwatch && cd marketwatch
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo docker compose version   # should print v2.x
+```
+
+### 2. Get the code
+
+If the repo is private, give the VM a read-only deploy key:
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub   # add under GitHub repo Settings -> Deploy keys (read-only)
+```
+
+```bash
+git clone git@github.com:Adamv27/marketwatch.git && cd marketwatch
+```
+
+### 3. Configure and start
+
+```bash
 echo "ALPHA_VANTAGE_API_KEY=key1,key2" > .env
 sudo docker compose --profile backend up -d --build
 curl localhost:5000/health
