@@ -50,9 +50,46 @@ The API has no authentication, so anyone who can reach it can start or stop the 
 
 ## Updating
 
+Push to the `prod` branch and GitHub Actions deploys it (`.github/workflows/deploy.yml`):
+
 ```bash
-git pull && sudo docker compose --profile backend up -d --build
+git push origin main:prod
 ```
+
+The workflow SSHes into the VM with a key that can only run `deploy/deploy.sh`. That script checks out
+`origin/prod`, rebuilds, waits for `/health`, and restarts the scraper if it was running before.
+Local changes to tracked files on the VM are discarded; `.env` is kept. To deploy by hand, run
+`~/marketwatch/deploy/deploy.sh` on the VM.
+
+### One-time setup for automatic deploys
+
+1. **Make a key just for deploys**, on your own computer:
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C github-actions-deploy -f ~/marketwatch_deploy_key
+   ```
+2. **On the VM**, get the script and allow that key to run only the script.
+   Paste the contents of `~/marketwatch_deploy_key.pub` where shown:
+   ```bash
+   cd ~/marketwatch && git pull
+   echo 'restrict,command="'"$HOME"'/marketwatch/deploy/deploy.sh" <contents of marketwatch_deploy_key.pub>' >> ~/.ssh/authorized_keys
+   ```
+   Then print the VM's host key line for step 3:
+   ```bash
+   echo "<vm-external-ip> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+   ```
+3. **In GitHub**, go to Settings → Secrets and variables → Actions:
+   - Secrets: `VM_SSH_KEY` = the contents of `~/marketwatch_deploy_key` (the private key);
+     `VM_SSH_KNOWN_HOSTS` = the line printed in step 2
+   - Variables: `VM_HOST` = the VM's external IP; `VM_USER` = your username on the VM
+4. **Test from your computer.** This runs a real deploy of `prod`, so create the branch first:
+   ```bash
+   git push origin main:prod
+   ssh -i ~/marketwatch_deploy_key <vm-user>@<vm-external-ip>
+   ```
+
+Port 22 must be reachable from GitHub's runners. GCP's `default` network allows this through the
+`default-allow-ssh` rule. If the VM's external IP is ephemeral, reserve it as a static IP so it doesn't
+change on a VM stop/start, which would break `VM_HOST`, `VM_SSH_KNOWN_HOSTS` and the port 5000 firewall rule.
 
 ## Notes
 
