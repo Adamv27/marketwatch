@@ -112,14 +112,25 @@ Port 22 must be reachable from GitHub's runners. GCP's `default` network allows 
 `default-allow-ssh` rule. If the VM's external IP is ephemeral, reserve it as a static IP so it doesn't
 change on a VM stop/start, which would break `VM_HOST`, `VM_SSH_KNOWN_HOSTS` and the DNS record for `API_DOMAIN`.
 
+## Frontend
+
+The frontend is the static site in `docs/`, published by GitHub Pages from the `prod` branch, so pushing to
+`prod` deploys it along with the backend: https://marketwatch.adamvinch.com (custom domain set by `docs/CNAME`;
+its DNS is a `CNAME` record pointing at `adamv27.github.io`, with the Cloudflare proxy off)
+
+One-time setup: in the GitHub repo, Settings → Pages → Build and deployment, set Source to
+"Deploy from a branch", Branch to `prod` and folder to `/docs`. GitHub Pages only publishes from `/` or `/docs`,
+which is why the frontend lives there. `docs/.nojekyll` makes GitHub serve the files as they are.
+
+`docs/app.js` calls `https://mwbackend.adamvinch.com` (`PRODUCTION_API_URL`). Opened locally, as a file or from
+localhost, it calls `http://localhost:5000` instead. To point it elsewhere, set `window.MARKETWATCH_API_URL`
+in a `<script>` placed before `app.js`.
+
 ## Notes
 
 - Keep it to **one worker**. The scraper thread and the `/controls` settings live in process memory.
 - Mongo is published on `127.0.0.1:27017` only. The backend reaches it at `mongodb://mongo:27017`.
 - Logs: `sudo docker compose logs -f backend`
 - Local dev is unchanged: `docker compose up -d` starts only Mongo, then run `python main.py`.
-- Frontend: by default `app.js` calls port 5000 on whatever host served the page, which only works for
-  local dev. To use the deployed API, set `window.MARKETWATCH_API_URL = 'https://<API_DOMAIN>'` in a
-  `<script>` placed before `app.js`.
 - Caddy: config in `deploy/Caddyfile`, logs with `sudo docker compose logs -f caddy`. Certificates are kept in
   the `caddy_data` volume, so restarts don't request new ones.

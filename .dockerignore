@@ -11,5 +11,5 @@ __pycache__
 .pytest_cache
 logs
 modeldata
-frontend
+docs
 test
