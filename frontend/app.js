@@ -1,4 +1,7 @@
-const API_URL = 'http://localhost:5000';
+// Override by defining window.MARKETWATCH_API_URL before app.js loads.
+// Otherwise use port 5000 on whatever host served the page (localhost when opened as a file).
+const API_URL = window.MARKETWATCH_API_URL
+    || `${location.protocol === 'https:' ? 'https:' : 'http:'}//${location.hostname || 'localhost'}:5000`;
 
 const statusEl = document.getElementById('status');
 const scraperToggleBtn = document.getElementById('scraper-toggle-btn');

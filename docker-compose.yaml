@@ -2,11 +2,28 @@ services:
   mongo:
     image: mongo:7.0
     container_name: mongodb
+    # Bound to localhost only so Mongo is never exposed publicly; the backend
+    # reaches it over the compose network, and local dev still works on localhost:27017.
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodata:/data/db
     restart: unless-stopped
+
+  backend:
+    build: .
+    container_name: marketwatch-backend
+    depends_on:
+      - mongo
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    profiles: ["backend"]
 
 volumes:
   mongodata:
