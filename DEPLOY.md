@@ -41,14 +41,13 @@ git clone git@github.com:Adamv27/marketwatch.git && cd marketwatch
 
 ```bash
 echo "ALPHA_VANTAGE_API_KEY=key1,key2" > .env
-echo "SUPABASE_URL=https://<project>.supabase.co" >> .env
-echo "SUPABASE_KEY=<supabase-key>" >> .env
 sudo docker compose --profile backend up -d --build
 curl localhost:5000/health
 ```
 
 Then add a GCP firewall rule allowing TCP 5000 to the VM, **limited to your own IP**.
-Every route except `/health` requires a Supabase access token (`backend/utils/auth.py`). Any user in the
+Every route except `/health` requires a Supabase access token (`backend/utils/auth.py`). The Supabase URL and
+publishable key are in `backend/utils/supabase.py`, so `.env` needs nothing for auth. Any user in the
 Supabase project is accepted, so disable public sign-ups in Supabase before opening the port more widely.
 The API serves plain HTTP, so put HTTPS in front of it before logging in over the internet.
 
