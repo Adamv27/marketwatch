@@ -310,7 +310,11 @@ def calculate_cluster_velocity(aligned_insiders: list[dict], now: datetime) -> f
     return round(total / max_total, 3)
 
 
-def calculate_cluster_score(filing: FilingData, peer_filings: list[FilingData] | None = None) -> dict:
+def calculate_cluster_score(
+    filing: FilingData,
+    peer_filings: list[FilingData] | None = None,
+    now: datetime | None = None,
+) -> dict:
     ticker = filing.primary_document.trading_symbol
     direction = determine_direction(filing)
 
@@ -383,7 +387,7 @@ def calculate_cluster_score(filing: FilingData, peer_filings: list[FilingData] |
     # How senior are the insiders weighted by how much they traded, normalized against CEO max
     quality = max(weighted_sum / max_ownership_score(), 0.0)
     # Are aligned trades accelerating? Only applies when there's a cluster (2+)
-    velocity = calculate_cluster_velocity(aligned, datetime.now())
+    velocity = calculate_cluster_velocity(aligned, now or datetime.now())
     score = round(min(breadth * quality * velocity, 1.0), 3)
 
     return {

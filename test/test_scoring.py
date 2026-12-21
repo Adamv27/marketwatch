@@ -283,8 +283,8 @@ def test_velocity_boosts_cluster_score():
         for i in range(3)
     ]
 
-    recent_score = calculate_cluster_score(recent_filings[0], peer_filings=recent_filings)['score']
-    spread_score = calculate_cluster_score(spread_filings[0], peer_filings=spread_filings)['score']
+    recent_score = calculate_cluster_score(recent_filings[0], peer_filings=recent_filings, now=now)['score']
+    spread_score = calculate_cluster_score(spread_filings[0], peer_filings=spread_filings, now=now)['score']
     assert recent_score > spread_score
 
 
