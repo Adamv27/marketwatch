@@ -3,7 +3,7 @@ import threading
 import pytest
 from pymongo.errors import DuplicateKeyError
 
-from backend import scraper_loop
+from backend import scraper_loop, scraping
 from backend.models import RecentFilingEntry
 from backend.utils import mongo
 from test.test_filtering import make_filing
@@ -20,11 +20,13 @@ def entry(url: str) -> RecentFilingEntry:
 @pytest.fixture(autouse=True)
 def reset_scraper_state(monkeypatch):
     scraper_loop._seen_urls.clear()
+    scraper_loop._retries.clear()
     scraper_loop._stats.update(filings_processed=0, errors=0)
     monkeypatch.setattr(scraper_loop.config, "MAX_REQUESTS_PER_SECOND", 1_000_000)
     yield
     scraper_loop.stop()
     scraper_loop._seen_urls.clear()
+    scraper_loop._retries.clear()
 
 
 @pytest.fixture
@@ -113,3 +115,50 @@ def test_restart_after_slow_stop_does_not_revive_old_thread(monkeypatch):
     assert not scraper_loop._stop_event.is_set()
     first_thread.join(timeout=1)
     assert not first_thread.is_alive()
+
+
+@pytest.mark.parametrize("status, body", [(403, "<html>Request Rate Threshold Exceeded</html>"), (200, "<html></html>")])
+def test_non_filing_response_raises_fetch_error(monkeypatch, status, body):
+    response = scraping.requests.Response()
+    response.status_code = status
+    response._content = body.encode()
+    monkeypatch.setattr(scraping.requests, "get", lambda *args, **kwargs: response)
+
+    with pytest.raises(scraping.FilingFetchError, match=f"HTTP {status}"):
+        scraping.get_filing_data(entry(URL_NEW))
+
+
+def test_failed_fetch_is_retried_after_leaving_the_recent_list(monkeypatch, fake_pipeline):
+    succeed = scraper_loop.get_filing_data
+
+    def fail(e):
+        raise scraping.FilingFetchError("HTTP 403")
+
+    monkeypatch.setattr(scraper_loop, "get_recent_filings", lambda count: [entry(URL_NEW)])
+    monkeypatch.setattr(scraper_loop, "get_filing_data", fail)
+    scraper_loop._poll_once(threading.Event())
+
+    monkeypatch.setattr(scraper_loop, "get_recent_filings", lambda count: [])
+    monkeypatch.setattr(scraper_loop, "get_filing_data", succeed)
+    scraper_loop._poll_once(threading.Event())
+    scraper_loop._poll_once(threading.Event())
+
+    assert fake_pipeline["fetched"] == [URL_NEW]
+    assert len(fake_pipeline["stored"]) == 1
+    assert scraper_loop._stats["errors"] == 0
+
+
+def test_fetch_retries_are_capped(monkeypatch, fake_pipeline):
+    attempts = []
+
+    def fail(e):
+        attempts.append(e.data_url)
+        raise scraping.FilingFetchError("HTTP 404")
+
+    monkeypatch.setattr(scraper_loop, "get_recent_filings", lambda count: [entry(URL_NEW)])
+    monkeypatch.setattr(scraper_loop, "get_filing_data", fail)
+    for _ in range(scraper_loop._MAX_FETCH_ATTEMPTS + 2):
+        scraper_loop._poll_once(threading.Event())
+
+    assert len(attempts) == scraper_loop._MAX_FETCH_ATTEMPTS
+    assert scraper_loop._stats["errors"] == 1

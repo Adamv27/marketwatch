@@ -4,7 +4,6 @@ import re
 from bs4 import BeautifulSoup
 from backend.models import RecentFilingEntry, FilingData
 from backend.utils import wrap_as_list_or_return_list
-from backend.utils.errors import handle_exceptions
 from datetime import datetime
 from config import config
 
@@ -17,6 +16,10 @@ SEC_HEADERS = {
     'Accept-Encoding': 'gzip, deflate',
     'Connection': 'keep-alive',
 }
+
+
+class FilingFetchError(Exception):
+    """SEC did not return the filing (rate limit, not yet available, outage). Worth retrying."""
 
 
 def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFilingEntry]:
@@ -280,11 +283,21 @@ def parse_primary_document(text_data: str) -> dict:
     return primary_document
 
 
-@handle_exceptions
+def fetch_filing_text(url: str) -> str:
+    try:
+        response = requests.get(url, headers=SEC_HEADERS, timeout=config.SEC_REQUEST_TIMEOUT)
+    except requests.RequestException as e:
+        raise FilingFetchError(f'request failed: {e}') from e
+
+    # SEC can answer with an HTML error page instead of the filing, so check the body too.
+    if not response.ok or '</SEC-HEADER>' not in response.text:
+        raise FilingFetchError(f'HTTP {response.status_code}, not a filing: {response.text[:200]!r}')
+
+    return response.text
+
+
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
-    response = requests.get(filing_entry.data_url, headers=SEC_HEADERS, timeout=config.SEC_REQUEST_TIMEOUT)
-    
-    text_data = response.text.split('</SEC-HEADER>')
+    text_data = fetch_filing_text(filing_entry.data_url).split('</SEC-HEADER>')
     input_dict = parse_sec_header(text_data[0])
     input_dict['primary_document'] = parse_primary_document(text_data[1])
     input_dict['primary_document']['data_url'] = filing_entry.data_url

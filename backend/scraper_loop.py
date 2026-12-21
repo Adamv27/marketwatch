@@ -1,7 +1,8 @@
 import threading
 import time
 import logging
-from backend.scraping import get_recent_filings, get_filing_data
+from backend.scraping import FilingFetchError, get_recent_filings, get_filing_data
+from backend.models import RecentFilingEntry
 from backend.filtering import filing_passes_filters
 from backend.utils.mongo import store_filing_model, get_all_filings, get_stored_data_urls
 from config import config
@@ -14,6 +15,9 @@ _lock = threading.Lock()
 _stop_event = threading.Event()
 _thread: threading.Thread | None = None
 _seen_urls: set[str] = set()
+# Filings SEC failed to return, retried on later polls: url -> (entry, failed attempts)
+_retries: dict[str, tuple[RecentFilingEntry, int]] = {}
+_MAX_FETCH_ATTEMPTS = 5
 _stats = {
     "filings_processed": 0,
     "errors": 0,
@@ -31,11 +35,26 @@ def _seed_seen_urls():
         _seen_urls.update(stored)
 
 
+def _handle_fetch_failure(entry: RecentFilingEntry, error: FilingFetchError):
+    with _lock:
+        attempts = _retries.get(entry.data_url, (entry, 0))[1] + 1
+        if attempts < _MAX_FETCH_ATTEMPTS:
+            _retries[entry.data_url] = (entry, attempts)
+        else:
+            _retries.pop(entry.data_url, None)
+            _stats["errors"] += 1
+
+    if attempts < _MAX_FETCH_ATTEMPTS:
+        _log.warning(f"Could not fetch {entry.data_url} (attempt {attempts}), will retry: {error}")
+    else:
+        _log.error(f"Giving up on {entry.data_url} after {attempts} attempts: {error}")
+
+
 def _poll_once(stop_event: threading.Event):
     entries = get_recent_filings(config.FILINGS_PER_POLL)
 
-    new_entries = []
     with _lock:
+        new_entries = [entry for entry, _ in _retries.values()]
         for entry in entries:
             if entry.data_url not in _seen_urls:
                 _seen_urls.add(entry.data_url)
@@ -46,13 +65,18 @@ def _poll_once(stop_event: threading.Event):
             break
         try:
             model = get_filing_data(entry)
+            with _lock:
+                _retries.pop(entry.data_url, None)
             if model is not None and filing_passes_filters(model):
                 if store_filing_model(model):
                     with _lock:
                         _stats["filings_processed"] += 1
+        except FilingFetchError as e:
+            _handle_fetch_failure(entry, e)
         except Exception as e:
-            _log.error(f"Error processing {entry.data_url}: {e}")
+            _log.exception(f"Error processing {entry.data_url}: {e}")
             with _lock:
+                _retries.pop(entry.data_url, None)
                 _stats["errors"] += 1
 
         time.sleep(1 / config.MAX_REQUESTS_PER_SECOND)
