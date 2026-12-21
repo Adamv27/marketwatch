@@ -6,6 +6,7 @@ from backend.models import RecentFilingEntry, FilingData
 from backend.utils import wrap_as_list_or_return_list
 from backend.utils.errors import handle_exceptions
 from datetime import datetime
+from config import config
 
 
 # SEC requires a user agent with company-specific information
@@ -56,7 +57,7 @@ def parse_filings_into_entries(filing_table: BeautifulSoup) -> list[RecentFiling
 def get_recent_filings(count: int = 100) -> list[RecentFilingEntry]:
     url = f'https://www.sec.gov/cgi-bin/browse-edgar?company=&CIK=&type=4&owner=only&count={count}&action=getcurrent'
      
-    response = requests.get(url, headers=SEC_HEADERS)
+    response = requests.get(url, headers=SEC_HEADERS, timeout=config.SEC_REQUEST_TIMEOUT)
     soup = BeautifulSoup(response.text, 'html.parser')
 
     tables = soup.find_all('table')
@@ -281,7 +282,7 @@ def parse_primary_document(text_data: str) -> dict:
 
 @handle_exceptions
 def get_filing_data(filing_entry: RecentFilingEntry) -> FilingData:
-    response = requests.get(filing_entry.data_url, headers=SEC_HEADERS)
+    response = requests.get(filing_entry.data_url, headers=SEC_HEADERS, timeout=config.SEC_REQUEST_TIMEOUT)
     
     text_data = response.text.split('</SEC-HEADER>')
     input_dict = parse_sec_header(text_data[0])

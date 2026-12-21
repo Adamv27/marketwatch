@@ -1,6 +1,7 @@
 import logging
 import os
 from pymongo import MongoClient
+from pymongo.errors import DuplicateKeyError
 from backend.models import FilingData
 from config import config
 
@@ -18,6 +19,7 @@ def setup_mongo():
         db.filings.create_index('primary_document.trading_symbol')
         db.filings.create_index('accepted_date', expireAfterSeconds=ttl_seconds)
     else:
+        _remove_duplicate_filings()
         db.command({
             'collMod': 'filings',
             'index': {
@@ -25,6 +27,9 @@ def setup_mongo():
                 'expireAfterSeconds': ttl_seconds,
             },
         })
+
+    # One document per filing, whatever happens to the scraper's in-memory state.
+    db.filings.create_index('primary_document.data_url', unique=True)
 
     if 'price_cache' not in db.list_collection_names():
         db.create_collection('price_cache')
@@ -38,6 +43,19 @@ def setup_mongo():
                 'expireAfterSeconds': config.PRICE_CACHE_TTL,
             },
         })
+
+
+def _remove_duplicate_filings():
+    """Keep the oldest copy of each filing so the unique data_url index can be built."""
+    duplicates = db.filings.aggregate([
+        {'$sort': {'_id': 1}},
+        {'$group': {'_id': '$primary_document.data_url', 'ids': {'$push': '$_id'}, 'count': {'$sum': 1}}},
+        {'$match': {'count': {'$gt': 1}}},
+    ])
+    extra_ids = [doc_id for group in duplicates for doc_id in group['ids'][1:]]
+    if extra_ids:
+        db.filings.delete_many({'_id': {'$in': extra_ids}})
+        _log.warning(f"Removed {len(extra_ids)} duplicate filing documents")
 
 
 def get_cached_prices(ticker: str) -> dict[str, dict] | None:
@@ -56,9 +74,19 @@ def store_cached_prices(ticker: str, time_series: dict[str, dict]):
     )
 
 
-def store_filing_model(model: FilingData):
+def store_filing_model(model: FilingData) -> bool:
+    """Insert a filing. Returns False if a filing with the same data_url is already stored."""
+    try:
+        db.filings.insert_one(model.model_dump())
+    except DuplicateKeyError:
+        _log.info(f"Skipping already stored filing: {model.primary_document.data_url}")
+        return False
     _log.info(f"Storing filing: {model.company_name} ({model.primary_document.trading_symbol})")
-    db.filings.insert_one(model.model_dump())
+    return True
+
+
+def get_stored_data_urls() -> set[str]:
+    return set(db.filings.distinct('primary_document.data_url'))
 
 
 def _doc_to_model(doc: dict) -> FilingData:
