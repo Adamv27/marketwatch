@@ -1,11 +1,12 @@
 import logging
+import os
 from pymongo import MongoClient
 from backend.models import FilingData
 from config import config
 
 _log = logging.getLogger(__name__)
 
-client = MongoClient("mongodb://localhost:27017")
+client = MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017"))
 db = client['filing-database']
 
 

@@ -1,0 +1,15 @@
+.git
+.env
+.envrc
+.claude
+.vscode
+venv
+.venv
+marketWatchVenv
+__pycache__
+**/__pycache__
+.pytest_cache
+logs
+modeldata
+frontend
+test
