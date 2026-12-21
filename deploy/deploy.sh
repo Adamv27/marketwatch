@@ -7,17 +7,39 @@
 # the git checkout below can replace this file while it is running.
 set -euo pipefail
 
+# Prints the value of KEY from .env (last one wins), without surrounding quotes.
+env_value() {
+    [ -f .env ] || return 0
+    sed -n "s/^$1=//p" .env | tail -n 1 | sed -e 's/^["'\'']//' -e 's/["'\'']$//'
+}
+
 main() {
-    local repo_dir branch api was_running
+    local repo_dir branch api was_running api_domain token
+    local -a auth=()
     repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     branch="${DEPLOY_BRANCH:-prod}"
     api="http://localhost:5000"
     cd "$repo_dir"
 
+    # Caddy can't serve HTTPS without a domain; stop before changing anything.
+    api_domain="$(env_value API_DOMAIN)"
+    if [ -z "$api_domain" ]; then
+        echo "!! API_DOMAIN is not set in $repo_dir/.env. See DEPLOY.md." >&2
+        return 1
+    fi
+
+    # Every route but /health needs a token; this one is only accepted from the VM's .env.
+    token="$(env_value INTERNAL_API_TOKEN)"
+    if [ -n "$token" ]; then
+        auth=(-H "Authorization: Bearer $token")
+    else
+        echo "!! INTERNAL_API_TOKEN is not set in .env, so the scraper won't be restarted after this deploy." >&2
+    fi
+
     # The scraper and /controls settings live in memory, so a redeploy stops the scraper.
     # Remember whether it was running so we can start it again afterwards.
     was_running=no
-    if curl -fsS --max-time 5 "$api/filings/status" 2>/dev/null | grep -q '"is_active":true'; then
+    if curl -fsS --max-time 5 "${auth[@]}" "$api/filings/status" 2>/dev/null | grep -q '"is_active":true'; then
         was_running=yes
     fi
 
@@ -48,7 +70,7 @@ main() {
 
     if [ "$was_running" = yes ]; then
         echo "==> Restarting the scraper (it was running before the deploy)"
-        curl -fsS --max-time 10 -X POST "$api/filings/start"
+        curl -fsS --max-time 10 "${auth[@]}" -X POST "$api/filings/start"
         echo
     fi
 

@@ -20,10 +20,34 @@ services:
         required: false
     environment:
       MONGO_URI: mongodb://mongo:27017
+    # Localhost only: the public reaches the backend through Caddy over HTTPS.
+    # deploy/deploy.sh still uses localhost:5000 on the VM.
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
+    restart: unless-stopped
+    profiles: ["backend"]
+
+  caddy:
+    image: caddy:2
+    container_name: marketwatch-caddy
+    depends_on:
+      - backend
+    environment:
+      # Required on the VM (deploy/deploy.sh checks it); optional for local dev, which runs only Mongo.
+      API_DOMAIN: ${API_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     restart: unless-stopped
     profiles: ["backend"]
 
 volumes:
   mongodata:
+  # Caddy's certificates and ACME account; keep them so restarts don't re-request certificates.
+  caddy_data:
+  caddy_config:
