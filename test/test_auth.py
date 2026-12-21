@@ -79,3 +79,36 @@ def test_valid_token_reaches_the_route(client, fake_supabase, monkeypatch):
     assert res.status_code == 200
     assert res.get_json() == {'active': False}
     fake_supabase.auth.get_user.assert_called_once_with('good')
+
+
+INTERNAL_TOKEN = 'a' * 64
+
+
+def test_internal_token_reaches_the_route(client, fake_supabase, monkeypatch):
+    from backend import scraper_loop
+    monkeypatch.setattr(scraper_loop, 'get_status', lambda: {'is_active': True})
+    monkeypatch.setenv('INTERNAL_API_TOKEN', INTERNAL_TOKEN)
+
+    res = client.get('/filings/status', headers={'Authorization': f'Bearer {INTERNAL_TOKEN}'})
+
+    assert res.status_code == 200
+    fake_supabase.auth.get_user.assert_not_called()
+
+
+def test_wrong_internal_token_falls_through_to_supabase(client, fake_supabase, monkeypatch):
+    monkeypatch.setenv('INTERNAL_API_TOKEN', INTERNAL_TOKEN)
+    fake_supabase.auth.get_user.side_effect = Exception('bad jwt')
+
+    res = client.get('/filings/status', headers={'Authorization': 'Bearer ' + 'b' * 64})
+
+    assert res.status_code == 401
+
+
+@pytest.mark.parametrize('configured', ['', 'short-token'])
+def test_unset_or_short_internal_token_is_never_accepted(client, fake_supabase, monkeypatch, configured):
+    monkeypatch.setenv('INTERNAL_API_TOKEN', configured)
+    fake_supabase.auth.get_user.side_effect = Exception('bad jwt')
+
+    res = client.get('/filings/status', headers={'Authorization': f'Bearer {configured}'})
+
+    assert res.status_code == 401

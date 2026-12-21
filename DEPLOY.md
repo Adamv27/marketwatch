@@ -37,19 +37,37 @@ cat ~/.ssh/id_ed25519.pub   # add under GitHub repo Settings -> Deploy keys (rea
 git clone git@github.com:Adamv27/marketwatch.git && cd marketwatch
 ```
 
-### 3. Configure and start
+### 3. Point a domain at the VM
+
+Caddy serves the API over HTTPS and gets the certificate from Let's Encrypt automatically, which needs a
+domain name. Reserve a static external IP for the VM (see the note at the end of "Updating"), then add a DNS
+`A` record such as `api.example.com` pointing at it. Without a domain of your own, `<ip-with-dashes>.sslip.io`
+(e.g. `34-1-2-3.sslip.io`) resolves to that IP and works too.
+
+In GCP, add a firewall rule allowing **TCP 80, TCP 443 and UDP 443 from `0.0.0.0/0`** to the VM.
+Let's Encrypt connects to these ports to issue and renew the certificate, so they can't be limited to your IP.
+Port 80 only redirects to HTTPS. Remove any old rule for TCP 5000: the backend now listens on localhost only.
+
+### 4. Configure and start
 
 ```bash
-echo "ALPHA_VANTAGE_API_KEY=key1,key2" > .env
+cat > .env <<EOF
+ALPHA_VANTAGE_API_KEY=key1,key2
+API_DOMAIN=api.example.com
+INTERNAL_API_TOKEN=$(openssl rand -hex 32)
+EOF
 sudo docker compose --profile backend up -d --build
 curl localhost:5000/health
+curl https://api.example.com/health   # may take a minute while Caddy gets the certificate
 ```
 
-Then add a GCP firewall rule allowing TCP 5000 to the VM, **limited to your own IP**.
+- `API_DOMAIN`: the domain from step 3. `deploy/deploy.sh` refuses to deploy without it.
+- `INTERNAL_API_TOKEN`: lets `deploy/deploy.sh` check and restart the scraper. Keep it secret: it works like a
+  login. Values shorter than 32 characters are ignored.
+
 Every route except `/health` requires a Supabase access token (`backend/utils/auth.py`). The Supabase URL and
-publishable key are in `backend/utils/supabase.py`, so `.env` needs nothing for auth. Any user in the
-Supabase project is accepted, so disable public sign-ups in Supabase before opening the port more widely.
-The API serves plain HTTP, so put HTTPS in front of it before logging in over the internet.
+publishable key are in `backend/utils/supabase.py`. Any user in the Supabase project is accepted, so disable
+public sign-ups in Supabase (Authentication → Sign In / Providers) before opening the ports.
 
 ## Updating
 
@@ -92,7 +110,7 @@ Local changes to tracked files on the VM are discarded; `.env` is kept. To deplo
 
 Port 22 must be reachable from GitHub's runners. GCP's `default` network allows this through the
 `default-allow-ssh` rule. If the VM's external IP is ephemeral, reserve it as a static IP so it doesn't
-change on a VM stop/start, which would break `VM_HOST`, `VM_SSH_KNOWN_HOSTS` and the port 5000 firewall rule.
+change on a VM stop/start, which would break `VM_HOST`, `VM_SSH_KNOWN_HOSTS` and the DNS record for `API_DOMAIN`.
 
 ## Notes
 
@@ -100,5 +118,8 @@ change on a VM stop/start, which would break `VM_HOST`, `VM_SSH_KNOWN_HOSTS` and
 - Mongo is published on `127.0.0.1:27017` only. The backend reaches it at `mongodb://mongo:27017`.
 - Logs: `sudo docker compose logs -f backend`
 - Local dev is unchanged: `docker compose up -d` starts only Mongo, then run `python main.py`.
-- Frontend: `app.js` calls port 5000 on whatever host served the page. To point it elsewhere, set
-  `window.MARKETWATCH_API_URL` in a `<script>` placed before `app.js`.
+- Frontend: by default `app.js` calls port 5000 on whatever host served the page, which only works for
+  local dev. To use the deployed API, set `window.MARKETWATCH_API_URL = 'https://<API_DOMAIN>'` in a
+  `<script>` placed before `app.js`.
+- Caddy: config in `deploy/Caddyfile`, logs with `sudo docker compose logs -f caddy`. Certificates are kept in
+  the `caddy_data` volume, so restarts don't request new ones.

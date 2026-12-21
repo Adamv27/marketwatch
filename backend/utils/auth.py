@@ -1,3 +1,6 @@
+import hmac
+import os
+
 from flask import request, g, jsonify
 
 from backend.utils.supabase import get_supabase
@@ -6,11 +9,26 @@ from backend.utils.supabase import get_supabase
 PUBLIC_ENDPOINTS = {'health.health'}
 
 
+# Lets deploy/deploy.sh check and restart the scraper. Set INTERNAL_API_TOKEN in the VM's .env to a long
+# random value (see DEPLOY.md). Shorter values are ignored so a weak token can never be accepted.
+MIN_INTERNAL_TOKEN_LENGTH = 32
+
+
+def _is_internal_token(token):
+    expected = os.environ.get('INTERNAL_API_TOKEN', '')
+    if len(expected) < MIN_INTERNAL_TOKEN_LENGTH:
+        return False
+    return hmac.compare_digest(token.encode(), expected.encode())
+
+
 def _check_token():
     header = request.headers.get('Authorization', '')
     if not header.startswith('Bearer '):
         return jsonify({'error': 'missing bearer token'}), 401
     token = header.removeprefix('Bearer ')
+    if _is_internal_token(token):
+        g.user = None
+        return None
     try:
         user = get_supabase().auth.get_user(token).user
     except Exception:

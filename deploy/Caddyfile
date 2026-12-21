@@ -1,0 +1,6 @@
+# HTTPS in front of the backend. Caddy gets and renews the certificate itself, which needs
+# API_DOMAIN's DNS pointing at this VM and ports 80 and 443 open to the internet (see DEPLOY.md).
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy backend:5000
+}
