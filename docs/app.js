@@ -8,6 +8,10 @@ const API_URL = window.MARKETWATCH_API_URL
 const SUPABASE_URL = 'https://tbokghiaojsiowuvhius.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_G67f7Q8eIbR8WlzDIf7Dag_pPk5nx9o';
 
+// Supabase email links (invite, password reset) land here with the result in the URL hash. Read it
+// before creating the client, which consumes and clears the hash.
+const authLinkParams = new URLSearchParams(location.hash.slice(1));
+
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let accessToken = null;
@@ -924,10 +928,22 @@ const loginPassword = document.getElementById('login-password');
 const loginSubmit = document.getElementById('login-submit');
 const loginErrorEl = document.getElementById('login-error');
 const logoutBtn = document.getElementById('logout-btn');
+const setPasswordScreen = document.getElementById('set-password-screen');
+const setPasswordForm = document.getElementById('set-password-form');
+const setPasswordEmail = document.getElementById('set-password-email');
+const newPassword = document.getElementById('new-password');
+const confirmPassword = document.getElementById('confirm-password');
+const setPasswordSubmit = document.getElementById('set-password-submit');
+const setPasswordErrorEl = document.getElementById('set-password-error');
+
+// Id of the user who still has to choose a password, so reloading the page doesn't skip the form.
+const PASSWORD_PENDING_KEY = 'marketwatch-password-pending';
 
 function showLogin() {
     accessToken = null;
+    localStorage.removeItem(PASSWORD_PENDING_KEY);
     appRoot.classList.add('hidden');
+    setPasswordScreen.classList.add('hidden');
     loginScreen.classList.remove('hidden');
     if (statusPollInterval) {
         clearInterval(statusPollInterval);
@@ -938,8 +954,18 @@ function showLogin() {
     loginEmail.focus();
 }
 
+function showSetPassword(user) {
+    localStorage.setItem(PASSWORD_PENDING_KEY, user.id);
+    appRoot.classList.add('hidden');
+    loginScreen.classList.add('hidden');
+    setPasswordScreen.classList.remove('hidden');
+    setPasswordEmail.value = user.email;
+    newPassword.focus();
+}
+
 function showApp() {
     loginScreen.classList.add('hidden');
+    setPasswordScreen.classList.add('hidden');
     appRoot.classList.remove('hidden');
     loadInitialState();
 }
@@ -980,6 +1006,28 @@ loginForm.addEventListener('submit', async (e) => {
     }
 });
 
+setPasswordForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setPasswordErrorEl.textContent = '';
+    if (newPassword.value !== confirmPassword.value) {
+        setPasswordErrorEl.textContent = 'Passwords do not match.';
+        return;
+    }
+    setPasswordSubmit.disabled = true;
+    try {
+        const { error } = await supabaseClient.auth.updateUser({ password: newPassword.value });
+        if (error) {
+            setPasswordErrorEl.textContent = error.message;
+            return;
+        }
+        localStorage.removeItem(PASSWORD_PENDING_KEY);
+        setPasswordForm.reset();
+        showApp();
+    } finally {
+        setPasswordSubmit.disabled = false;
+    }
+});
+
 logoutBtn.addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
     showLogin();
@@ -993,12 +1041,35 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     }
 });
 
+function authLinkErrorMessage() {
+    if (authLinkParams.get('error_code') === 'otp_expired') {
+        return 'This link has expired or was already used. Ask for a new one.';
+    }
+    return authLinkParams.get('error_description') || 'This link did not work. Ask for a new one.';
+}
+
 (async function init() {
+    const isPasswordLink = ['invite', 'recovery'].includes(authLinkParams.get('type'));
+    const isFailedLink = authLinkParams.has('error') || authLinkParams.has('error_code');
+
     const { data } = await supabaseClient.auth.getSession();
-    if (data.session) {
-        accessToken = data.session.access_token;
-        showApp();
+    const session = data.session;
+    if (isFailedLink) history.replaceState(null, '', location.pathname + location.search);
+
+    // If the link was rejected, an earlier session (maybe another user's) can still be active. Only
+    // offer to set a password when the session is the one the link created.
+    const linkSignedIn = Boolean(session) && isPasswordLink
+        && session.access_token === authLinkParams.get('access_token');
+
+    if (session) {
+        accessToken = session.access_token;
+        if (linkSignedIn || localStorage.getItem(PASSWORD_PENDING_KEY) === session.user.id) {
+            showSetPassword(session.user);
+        } else {
+            showApp();
+        }
     } else {
         showLogin();
+        if (isFailedLink || isPasswordLink) loginErrorEl.textContent = authLinkErrorMessage();
     }
 })();

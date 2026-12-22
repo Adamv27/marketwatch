@@ -25,6 +25,28 @@
         </div>
     </section>
 
+    <section id="set-password-screen" class="login-screen hidden">
+        <div class="login-card">
+            <h1>Set your password</h1>
+            <form id="set-password-form">
+                <label class="login-label">
+                    Email
+                    <input type="email" id="set-password-email" autocomplete="username" readonly>
+                </label>
+                <label class="login-label">
+                    New password
+                    <input type="password" id="new-password" autocomplete="new-password" required>
+                </label>
+                <label class="login-label">
+                    Confirm password
+                    <input type="password" id="confirm-password" autocomplete="new-password" required>
+                </label>
+                <button type="submit" id="set-password-submit">Save password</button>
+                <p id="set-password-error" class="login-error" role="alert"></p>
+            </form>
+        </div>
+    </section>
+
     <div id="app-root" class="hidden">
     <header>
         <h1>MarketWatch</h1>
