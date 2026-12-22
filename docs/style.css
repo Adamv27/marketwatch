@@ -47,7 +47,8 @@ header {
     text-align: center;
 }
 
-#login-form {
+#login-form,
+#set-password-form {
     display: flex;
     flex-direction: column;
     gap: 1rem;
